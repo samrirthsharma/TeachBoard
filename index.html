@@ -1,0 +1,2406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TeachBoard Pro - Desktop & Android Interactive Whiteboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Teaching Fonts: Sans, Serif, Handwriting, Monospace, Hindi Devanagari -->
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fira+Code:wght@400;600&family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom subtle scrollbars */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.45);
+            border-radius: 9999px;
+        }
+
+        /* Glassmorphism Floating Panels */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            box-shadow: 0 10px 28px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+        }
+
+        /* Finger & Mouse friendly toolbar buttons */
+        .tool-btn {
+            transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
+            min-width: 42px;
+            min-height: 42px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tool-btn:active {
+            transform: scale(0.94);
+        }
+        .tool-btn.active {
+            background-color: #2563eb;
+            color: #ffffff !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+        }
+
+        /* Transparent checkerboard swatch */
+        .swatch-transparent {
+            background-image: linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+                              linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+                              linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+                              linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+            background-size: 8px 8px;
+            background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+            background-color: #ffffff;
+        }
+
+        /* Seamless In-Place Live Text Input Overlay */
+        #live-text-editor {
+            position: absolute;
+            background: transparent;
+            border: 1.5px dashed #2563eb;
+            border-radius: 6px;
+            outline: none;
+            resize: none;
+            overflow: hidden;
+            line-height: 1.3;
+            padding: 4px 6px;
+            z-index: 45;
+            min-width: 90px;
+            min-height: 38px;
+            white-space: pre;
+            transform-origin: top left;
+        }
+
+        /* Mobile Bottom Sheet transition */
+        @media (max-width: 767px) {
+            #smart-inspector {
+                transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            #smart-inspector.mobile-closed {
+                transform: translateY(115%);
+                pointer-events: none;
+            }
+            #smart-inspector.mobile-open {
+                transform: translateY(0);
+                pointer-events: auto;
+            }
+        }
+    </style>
+</head>
+<body class="bg-white text-slate-800 relative w-screen h-screen overflow-hidden">
+
+    <!-- Main Interactive Whiteboard Canvas -->
+    <canvas id="board-canvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+    <!-- Seamless In-Place Live Text Input Overlay -->
+    <textarea id="live-text-editor" class="hidden" placeholder="Type text..." rows="1"></textarea>
+
+    <!-- =====================================================================
+         TOP-LEFT CORNER: SHORTCUTS & FEATURES BUTTON + MOBILE STYLE TOGGLE
+    ====================================================================== -->
+    <div id="top-left-header" class="fixed top-2.5 left-2.5 sm:top-3 sm:left-3 z-30 flex items-center gap-1.5 sm:gap-2 transition-opacity duration-200">
+        <button onclick="openHelpModal()" class="glass-panel px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 text-slate-800 hover:bg-blue-50 hover:border-blue-300 transition-all group shadow-md" title="View All Shortcuts & Features">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">?</span>
+            <span class="text-[11px] sm:text-xs font-bold tracking-tight text-slate-800 hidden xs:inline sm:inline">Shortcuts & Features</span>
+            <span class="text-[11px] font-bold tracking-tight text-slate-800 sm:hidden">Help</span>
+        </button>
+
+        <!-- Mobile-Only Quick Style / Board Settings Drawer Button -->
+        <button onclick="toggleMobileInspector()" id="mobile-inspector-trigger" class="md:hidden glass-panel px-3 py-2 rounded-2xl flex items-center gap-1.5 text-blue-700 bg-blue-50/90 border-blue-200 font-bold text-xs shadow-md">
+            <i class="ph ph-sliders-horizontal text-base"></i>
+            <span id="mobile-trigger-label">Style / Board</span>
+        </button>
+    </div>
+
+    <!-- =====================================================================
+         TOP-RIGHT BAR: UNDO / REDO / SLIDES (MOBILE) / CLEAR / CLEAN SCREEN-SHARE
+    ====================================================================== -->
+    <div class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-30 flex items-center gap-1.5">
+        <div id="top-right-actions" class="flex items-center gap-0.5 sm:gap-1 glass-panel px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-2xl transition-opacity duration-200">
+            <button onclick="undo()" id="btn-undo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35" title="Undo (Ctrl+Z)">
+                <i class="ph ph-arrow-u-up-left text-lg"></i>
+            </button>
+            <button onclick="redo()" id="btn-redo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35" title="Redo (Ctrl+Y)">
+                <i class="ph ph-arrow-u-up-right text-lg"></i>
+            </button>
+
+            <!-- Compact Slide Controls on Mobile Top Bar -->
+            <div class="flex md:hidden items-center gap-0.5 border-l border-slate-200 pl-1 ml-0.5">
+                <button onclick="prevSlide()" id="mob-prev-slide" class="p-1.5 rounded-lg text-slate-700 disabled:opacity-30">
+                    <i class="ph ph-caret-left text-sm font-bold"></i>
+                </button>
+                <span id="mob-slide-indicator" class="text-[11px] font-bold text-slate-700 px-0.5">1/1</span>
+                <button onclick="nextSlide()" id="mob-next-slide" class="p-1.5 rounded-lg text-slate-700 disabled:opacity-30">
+                    <i class="ph ph-caret-right text-sm font-bold"></i>
+                </button>
+                <button onclick="addNewSlide()" class="p-1.5 rounded-lg bg-blue-50 text-blue-600 font-bold" title="New Page">
+                    <i class="ph ph-plus text-sm"></i>
+                </button>
+            </div>
+
+            <div class="hidden sm:block h-5 w-[1px] bg-slate-200 mx-0.5"></div>
+            <button onclick="toggleFullscreen()" class="hidden sm:inline-flex p-2 rounded-xl hover:bg-slate-100 text-slate-700" title="Toggle Fullscreen">
+                <i id="fullscreen-icon" class="ph ph-corners-out text-lg"></i>
+            </button>
+            <button onclick="requestClearBoard()" class="p-2 rounded-xl hover:bg-red-50 text-red-600" title="Clear Current Slide">
+                <i class="ph ph-trash text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Clean Screen-Share (Hide Toolbars) Button -->
+        <button onclick="toggleZenMode()" id="btn-zen" class="glass-panel p-2.5 rounded-2xl hover:bg-slate-100 text-slate-700 shadow-md" title="Hide/Show Toolbars for Clean Screen-Share">
+            <i id="zen-icon" class="ph ph-eye-slash text-lg"></i>
+        </button>
+    </div>
+
+    <!-- =====================================================================
+         ADAPTIVE SMART INSPECTOR PANEL
+         - Desktop (>=768px): Fixed Left Sidebar (260px)
+         - Android/Mobile (<768px): Collapsible Bottom Sheet Drawer above Toolbar
+    ====================================================================== -->
+    <aside id="smart-inspector" class="mobile-closed md:translate-y-0 fixed left-2 right-2 bottom-20 max-h-[56vh] md:max-h-none md:top-16 md:left-3 md:right-auto md:bottom-20 md:w-64 z-30 glass-panel rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto custom-scroll">
+        
+        <!-- Mobile Sheet Close Handle Bar -->
+        <div class="flex md:hidden items-center justify-between border-b border-slate-200 pb-2 -mt-1">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <i class="ph ph-sliders text-blue-600 text-base"></i> Inspector & Settings
+            </span>
+            <button onclick="closeMobileInspector()" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1">
+                Hide <i class="ph ph-caret-down"></i>
+            </button>
+        </div>
+
+        <!-- MODE A: BOARD & WORKSPACE SETTINGS (When nothing is selected) -->
+        <div id="inspector-board-mode" class="flex flex-col gap-4">
+            <div class="hidden md:flex items-center justify-between border-b border-slate-200 pb-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Board Settings</h2>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">TeachBoard Pro</span>
+            </div>
+
+            <!-- Page Background Selector -->
+            <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Page Background</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="setBoardTheme('white')" id="bg-btn-white" class="bg-theme-btn p-2 rounded-xl border-2 border-blue-600 bg-white text-slate-800 text-xs font-semibold flex items-center gap-1.5 shadow-2xs">
+                        <span class="w-3.5 h-3.5 rounded-full border border-slate-300 bg-white shrink-0"></span> White
+                    </button>
+                    <button onclick="setBoardTheme('ruled')" id="bg-btn-ruled" class="bg-theme-btn p-2 rounded-xl border border-slate-200 bg-amber-50/60 text-slate-800 text-xs font-semibold flex items-center gap-1.5 hover:border-blue-400">
+                        <i class="ph ph-rows text-sm text-amber-600 shrink-0"></i> Ruled
+                    </button>
+                    <button onclick="setBoardTheme('grid')" id="bg-btn-grid" class="bg-theme-btn p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 hover:border-blue-400">
+                        <i class="ph ph-grid-four text-sm text-blue-600 shrink-0"></i> Math Grid
+                    </button>
+                    <button onclick="setBoardTheme('dark')" id="bg-btn-dark" class="bg-theme-btn p-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 hover:border-blue-400">
+                        <i class="ph ph-moon text-sm text-amber-300 shrink-0"></i> Dark Board
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Drawing Color -->
+            <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Active Color</label>
+                <div class="flex flex-wrap items-center gap-2" id="default-color-swatches">
+                    <button onclick="setPrimaryColor('#0f172a')" data-color="#0f172a" class="color-dot w-7 h-7 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-blue-500" title="Black"></button>
+                    <button onclick="setPrimaryColor('#ef4444')" data-color="#ef4444" class="color-dot w-7 h-7 rounded-full bg-red-500" title="Red"></button>
+                    <button onclick="setPrimaryColor('#2563eb')" data-color="#2563eb" class="color-dot w-7 h-7 rounded-full bg-blue-600" title="Blue"></button>
+                    <button onclick="setPrimaryColor('#16a34a')" data-color="#16a34a" class="color-dot w-7 h-7 rounded-full bg-green-600" title="Green"></button>
+                    <button onclick="setPrimaryColor('#f59e0b')" data-color="#f59e0b" class="color-dot w-7 h-7 rounded-full bg-amber-500" title="Orange"></button>
+                    <button onclick="setPrimaryColor('#9333ea')" data-color="#9333ea" class="color-dot w-7 h-7 rounded-full bg-purple-600" title="Purple"></button>
+                    <button onclick="setPrimaryColor('#ffffff')" data-color="#ffffff" class="color-dot w-7 h-7 rounded-full bg-white border border-slate-300" title="White"></button>
+                    <label class="w-7 h-7 rounded-full bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-500 cursor-pointer flex items-center justify-center border border-slate-300" title="Custom Color">
+                        <input type="color" onchange="setPrimaryColor(this.value)" class="opacity-0 w-0 h-0">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Default Fill Color (for Shapes) -->
+            <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Default Shape Fill</label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="setFillColor('transparent')" data-fill="transparent" class="fill-dot w-7 h-7 rounded-full swatch-transparent border border-slate-400 ring-2 ring-offset-1 ring-blue-500" title="No Fill"></button>
+                    <button onclick="setFillColor('rgba(239, 68, 68, 0.22)')" data-fill="rgba(239, 68, 68, 0.22)" class="fill-dot w-7 h-7 rounded-full bg-red-500/30 border border-red-400" title="Soft Red"></button>
+                    <button onclick="setFillColor('rgba(37, 99, 235, 0.22)')" data-fill="rgba(37, 99, 235, 0.22)" class="fill-dot w-7 h-7 rounded-full bg-blue-500/30 border border-blue-400" title="Soft Blue"></button>
+                    <button onclick="setFillColor('rgba(22, 163, 74, 0.22)')" data-fill="rgba(22, 163, 74, 0.22)" class="fill-dot w-7 h-7 rounded-full bg-green-500/30 border border-green-400" title="Soft Green"></button>
+                    <button onclick="setFillColor('#fef08a')" data-fill="#fef08a" class="fill-dot w-7 h-7 rounded-full bg-yellow-200 border border-yellow-400" title="Sticky Yellow"></button>
+                    <button onclick="setFillColor('#dbeafe')" data-fill="#dbeafe" class="fill-dot w-7 h-7 rounded-full bg-blue-100 border border-blue-300" title="Sky Blue"></button>
+                    <label class="w-7 h-7 rounded-full bg-slate-100 border border-slate-300 cursor-pointer flex items-center justify-center text-xs font-bold text-slate-600" title="Custom Fill">
+                        +
+                        <input type="color" onchange="setFillColor(this.value)" class="opacity-0 w-0 h-0">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Stroke Thickness -->
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Stroke Thickness</label>
+                    <span id="default-stroke-val" class="text-xs font-mono font-bold text-slate-700">4px</span>
+                </div>
+                <input type="range" id="default-stroke-slider" min="2" max="24" value="4" oninput="setStrokeWidth(this.value)" class="w-full accent-blue-600 cursor-pointer h-2">
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="border-t border-slate-200 pt-3">
+                <div class="flex justify-between items-center mb-1.5">
+                    <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Canvas Zoom</label>
+                    <span id="zoom-val" class="text-xs font-mono font-bold text-blue-600">100%</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="changeZoom(-0.15)" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">-</button>
+                    <button onclick="resetZoom()" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">100%</button>
+                    <button onclick="changeZoom(0.15)" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">+</button>
+                </div>
+            </div>
+
+            <!-- Export & Project Backup -->
+            <div class="border-t border-slate-200 pt-3 flex flex-col gap-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Save & Backup</label>
+                <button onclick="exportBoardPNG()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs">
+                    <i class="ph ph-image text-base"></i> Download Slide as PNG
+                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="saveProjectJSON()" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="ph ph-floppy-disk text-sm"></i> Save File
+                    </button>
+                    <label class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer">
+                        <i class="ph ph-folder-open text-sm"></i> Open File
+                        <input type="file" accept=".json" onchange="loadProjectJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODE B: OBJECT PROPERTIES EDITOR (When 1 or more objects are selected) -->
+        <div id="inspector-object-mode" class="hidden flex-col gap-3.5">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span id="selection-count-badge" class="text-xs font-bold text-blue-600">1 Item Selected</span>
+                <button onclick="deselectAll()" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded-lg bg-slate-100">Done</button>
+            </div>
+
+            <!-- TEXT FORMATTING SECTION (Font Family, Size, B / I / U) -->
+            <div id="obj-text-section" class="flex flex-col gap-2.5 border-b border-slate-200 pb-3">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Font Family</label>
+                    <select id="obj-font-family" onchange="updateSelectedFontFamily(this.value)" class="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-blue-500">
+                        <option value="Inter">Inter (Clean Sans)</option>
+                        <option value="Merriweather">Merriweather (Book Serif)</option>
+                        <option value="Caveat">Caveat (Handwriting)</option>
+                        <option value="Fira Code">Fira Code (Monospace)</option>
+                        <option value="Noto Sans Devanagari">Noto Sans (Hindi / Devanagari)</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center bg-slate-100 rounded-xl p-1">
+                        <button onclick="changeSelectedFontSize(-3)" class="w-8 h-8 rounded-lg hover:bg-white font-bold text-xs text-slate-700">A-</button>
+                        <span id="obj-font-size-label" class="px-2 text-xs font-mono font-bold text-slate-800">28px</span>
+                        <button onclick="changeSelectedFontSize(3)" class="w-8 h-8 rounded-lg hover:bg-white font-bold text-xs text-slate-700">A+</button>
+                    </div>
+
+                    <div class="flex items-center gap-1">
+                        <button onclick="toggleSelectedFormat('bold')" id="btn-obj-bold" class="w-8 h-8 rounded-lg border border-slate-200 font-bold text-xs hover:bg-slate-100">B</button>
+                        <button onclick="toggleSelectedFormat('italic')" id="btn-obj-italic" class="w-8 h-8 rounded-lg border border-slate-200 italic font-serif text-xs hover:bg-slate-100">I</button>
+                        <button onclick="toggleSelectedFormat('underline')" id="btn-obj-underline" class="w-8 h-8 rounded-lg border border-slate-200 underline text-xs hover:bg-slate-100">U</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLOR EDITING (POST-CREATION) -->
+            <div class="flex flex-col gap-2.5 border-b border-slate-200 pb-3">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Color / Border</label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="updateSelectedColor('#0f172a')" class="w-7 h-7 rounded-full bg-slate-900 border border-slate-300"></button>
+                        <button onclick="updateSelectedColor('#ef4444')" class="w-7 h-7 rounded-full bg-red-500"></button>
+                        <button onclick="updateSelectedColor('#2563eb')" class="w-7 h-7 rounded-full bg-blue-600"></button>
+                        <button onclick="updateSelectedColor('#16a34a')" class="w-7 h-7 rounded-full bg-green-600"></button>
+                        <button onclick="updateSelectedColor('#f59e0b')" class="w-7 h-7 rounded-full bg-amber-500"></button>
+                        <button onclick="updateSelectedColor('#9333ea')" class="w-7 h-7 rounded-full bg-purple-600"></button>
+                        <button onclick="updateSelectedColor('#ffffff')" class="w-7 h-7 rounded-full bg-white border border-slate-300"></button>
+                        <label class="w-7 h-7 rounded-full bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-500 cursor-pointer border border-slate-300">
+                            <input type="color" onchange="updateSelectedColor(this.value)" class="opacity-0 w-0 h-0">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Shape Fill Color (After Creation) -->
+                <div id="obj-fill-section">
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Fill Color</label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="updateSelectedFill('transparent')" class="w-7 h-7 rounded-full swatch-transparent border border-slate-400"></button>
+                        <button onclick="updateSelectedFill('rgba(239, 68, 68, 0.25)')" class="w-7 h-7 rounded-full bg-red-500/35 border border-red-400"></button>
+                        <button onclick="updateSelectedFill('rgba(37, 99, 235, 0.25)')" class="w-7 h-7 rounded-full bg-blue-500/35 border border-blue-400"></button>
+                        <button onclick="updateSelectedFill('rgba(22, 163, 74, 0.25)')" class="w-7 h-7 rounded-full bg-green-500/35 border border-green-400"></button>
+                        <button onclick="updateSelectedFill('#fef08a')" class="w-7 h-7 rounded-full bg-yellow-200 border border-yellow-400"></button>
+                        <button onclick="updateSelectedFill('#dbeafe')" class="w-7 h-7 rounded-full bg-blue-100 border border-blue-300"></button>
+                        <button onclick="updateSelectedFill('#dcfce7')" class="w-7 h-7 rounded-full bg-green-100 border border-green-300"></button>
+                        <label class="w-7 h-7 rounded-full bg-slate-100 border border-slate-300 cursor-pointer flex items-center justify-center text-xs font-bold text-slate-600">
+                            +
+                            <input type="color" onchange="updateSelectedFill(this.value)" class="opacity-0 w-0 h-0">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Stroke Thickness & Dashed/Dotted Style -->
+                <div id="obj-stroke-style-section" class="flex flex-col gap-2">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Thickness</label>
+                            <span id="obj-stroke-val" class="text-xs font-mono font-bold text-slate-700">4px</span>
+                        </div>
+                        <input type="range" id="obj-stroke-slider" min="1" max="24" value="4" oninput="updateSelectedStrokeWidth(this.value)" class="w-full accent-blue-600 cursor-pointer h-2">
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="updateSelectedDash('solid')" class="flex-1 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-100">Solid</button>
+                        <button onclick="updateSelectedDash('dashed')" class="flex-1 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-100">Dashed</button>
+                        <button onclick="updateSelectedDash('dotted')" class="flex-1 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-100">Dotted</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CANVA-STYLE ALIGNMENT TOOLS -->
+            <div class="border-b border-slate-200 pb-3">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Align on Board / Group</label>
+                <div class="grid grid-cols-6 gap-1">
+                    <button onclick="alignSelected('left')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Left">
+                        <i class="ph ph-align-left text-base"></i>
+                    </button>
+                    <button onclick="alignSelected('center-h')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Center Horizontally">
+                        <i class="ph ph-align-center-horizontal text-base"></i>
+                    </button>
+                    <button onclick="alignSelected('right')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Right">
+                        <i class="ph ph-align-right text-base"></i>
+                    </button>
+                    <button onclick="alignSelected('top')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Top">
+                        <i class="ph ph-align-top text-base"></i>
+                    </button>
+                    <button onclick="alignSelected('center-v')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Middle Vertically">
+                        <i class="ph ph-align-center-vertical text-base"></i>
+                    </button>
+                    <button onclick="alignSelected('bottom')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Bottom">
+                        <i class="ph ph-align-bottom text-base"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LAYER ORDER, LOCK, DUPLICATE & DELETE -->
+            <div class="flex flex-col gap-1.5">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Arrange & Actions</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="changeLayerOrder('front')" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="ph ph-bring-to-front text-sm"></i> Front
+                    </button>
+                    <button onclick="changeLayerOrder('back')" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="ph ph-send-to-back text-sm"></i> Back
+                    </button>
+                    <button onclick="duplicateSelected()" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="ph ph-copy text-sm"></i> Duplicate
+                    </button>
+                    <button onclick="toggleLockSelected()" id="btn-lock-obj" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold flex items-center justify-center gap-1">
+                        <i class="ph ph-lock-open text-sm"></i> Lock
+                    </button>
+                </div>
+                <button onclick="deleteSelected()" class="mt-1 w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i class="ph ph-trash text-sm"></i> Delete Selected
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         GROUPED SHAPES POPUP PICKER (Opens when "Shapes" button is tapped)
+    ====================================================================== -->
+    <div id="shapes-popover" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 glass-panel p-3 rounded-2xl w-[92vw] max-w-xs shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Choose Shape or Callout</span>
+            <button onclick="closeShapesPopover()" class="text-slate-400 hover:text-slate-700 p-0.5">
+                <i class="ph ph-x text-sm font-bold"></i>
+            </button>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+            <button onclick="pickShape('rect', 'ph-square')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Rectangle">
+                <i class="ph ph-square text-2xl"></i>
+                <span class="text-[10px] font-semibold">Rect</span>
+            </button>
+            <button onclick="pickShape('round-rect', 'ph-rectangle')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Rounded Box">
+                <i class="ph ph-rectangle text-2xl"></i>
+                <span class="text-[10px] font-semibold">Box</span>
+            </button>
+            <button onclick="pickShape('circle', 'ph-circle')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Circle / Ellipse">
+                <i class="ph ph-circle text-2xl"></i>
+                <span class="text-[10px] font-semibold">Circle</span>
+            </button>
+            <button onclick="pickShape('triangle', 'ph-triangle')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Triangle">
+                <i class="ph ph-triangle text-2xl"></i>
+                <span class="text-[10px] font-semibold">Triangle</span>
+            </button>
+            <button onclick="pickShape('diamond', 'ph-diamond')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Diamond">
+                <i class="ph ph-diamond text-2xl"></i>
+                <span class="text-[10px] font-semibold">Diamond</span>
+            </button>
+            <button onclick="pickShape('star', 'ph-star')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Star">
+                <i class="ph ph-star text-2xl"></i>
+                <span class="text-[10px] font-semibold">Star</span>
+            </button>
+            <button onclick="pickShape('line', 'ph-line-segment')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Straight Line">
+                <i class="ph ph-line-segment text-2xl"></i>
+                <span class="text-[10px] font-semibold">Line</span>
+            </button>
+            <button onclick="pickShape('arrow', 'ph-arrow-up-right')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Single Arrow">
+                <i class="ph ph-arrow-up-right text-2xl"></i>
+                <span class="text-[10px] font-semibold">Arrow</span>
+            </button>
+            <button onclick="pickShape('double-arrow', 'ph-arrows-left-right')" class="shape-option p-2.5 rounded-xl hover:bg-blue-50 text-slate-700 hover:text-blue-600 flex flex-col items-center gap-1" title="Double Arrow">
+                <i class="ph ph-arrows-left-right text-2xl"></i>
+                <span class="text-[10px] font-semibold">2-Arrow</span>
+            </button>
+            <button onclick="addStickyNote(); closeShapesPopover();" class="shape-option p-2.5 rounded-xl hover:bg-amber-50 text-amber-600 flex flex-col items-center gap-1" title="Sticky Note Card">
+                <i class="ph ph-note text-2xl"></i>
+                <span class="text-[10px] font-semibold">Note</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         BOTTOM CENTER: COMPACT TOUCH-FRIENDLY TEACHING DOCK TOOLBAR
+    ====================================================================== -->
+    <div id="main-toolbar" class="fixed bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 glass-panel px-2 py-1.5 rounded-2xl flex items-center gap-1 max-w-[96vw] overflow-x-auto custom-scroll transition-opacity duration-200">
+        
+        <!-- Select / Drag-Marquee / Move / Resize -->
+        <button onclick="selectTool('select')" id="tool-select" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Select, Drag-Box & Resize (V)">
+            <i class="ph ph-cursor text-xl"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-200 mx-0.5 shrink-0"></div>
+
+        <!-- Pen -->
+        <button onclick="selectTool('pen')" id="tool-pen" class="tool-btn active rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Pen Tool (P)">
+            <i class="ph ph-pen-nib text-xl"></i>
+        </button>
+
+        <!-- Highlighter -->
+        <button onclick="selectTool('highlighter')" id="tool-highlighter" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Highlighter (H)">
+            <i class="ph ph-highlighter-circle text-xl"></i>
+        </button>
+
+        <!-- Text Tool -->
+        <button onclick="selectTool('text')" id="tool-text" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Text Box (T)">
+            <i class="ph ph-text-t text-xl"></i>
+        </button>
+
+        <!-- SINGLE GROUPED SHAPES BUTTON (Tap to open Shape Picker) -->
+        <button onclick="toggleShapesPopover(event)" id="tool-shapes-group" class="tool-btn px-2.5 rounded-xl text-slate-700 hover:bg-slate-100 shrink-0 gap-1" title="All Shapes & Arrows (R)">
+            <i id="active-shape-icon" class="ph ph-shapes text-xl"></i>
+            <i class="ph ph-caret-up text-xs opacity-75"></i>
+        </button>
+
+        <div class="h-6 w-[1px] bg-slate-200 mx-0.5 shrink-0"></div>
+
+        <!-- Laser Pointer -->
+        <button onclick="selectTool('laser')" id="tool-laser" class="tool-btn rounded-xl text-rose-600 hover:bg-rose-50 shrink-0" title="Laser Pointer (L)">
+            <i class="ph ph-magic-wand text-xl"></i>
+        </button>
+
+        <!-- Spotlight Focus Curtain -->
+        <button onclick="selectTool('spotlight')" id="tool-spotlight" class="tool-btn rounded-xl text-indigo-600 hover:bg-indigo-50 shrink-0" title="Spotlight Focus Curtain (S)">
+            <i class="ph ph-flashlight text-xl"></i>
+        </button>
+
+        <!-- Eraser -->
+        <button onclick="selectTool('eraser')" id="tool-eraser" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Object Eraser (E)">
+            <i class="ph ph-eraser text-xl"></i>
+        </button>
+    </div>
+
+    <!-- =====================================================================
+         BOTTOM-RIGHT: DESKTOP MULTI-SLIDE PAGE SWITCHER
+    ====================================================================== -->
+    <div id="slide-manager" class="hidden md:flex fixed bottom-3 right-3 z-30 glass-panel px-2.5 py-1.5 rounded-2xl items-center gap-1.5 transition-opacity duration-200">
+        <button onclick="prevSlide()" id="btn-prev-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Previous Slide">
+            <i class="ph ph-caret-left text-base font-bold"></i>
+        </button>
+        <span id="slide-indicator" class="text-xs font-bold text-slate-700 px-1 min-w-[50px] text-center">1 / 1</span>
+        <button onclick="nextSlide()" id="btn-next-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Next Slide">
+            <i class="ph ph-caret-right text-base font-bold"></i>
+        </button>
+        <button onclick="addNewSlide()" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold" title="Add New Blank Slide">
+            <i class="ph ph-plus text-base"></i>
+        </button>
+    </div>
+
+    <!-- =====================================================================
+         ENGLISH SHORTCUTS & FEATURES MODAL (OPENED FROM TOP-LEFT BUTTON)
+    ====================================================================== -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+                        <i class="ph ph-chalkboard-teacher"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">TeachBoard Pro — Shortcuts & Features Guide</h2>
+                        <p class="text-[11px] sm:text-xs text-slate-500">Optimized for Desktop & Android Touch / Stylus Screen-Sharing</p>
+                    </div>
+                </div>
+                <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="ph ph-x text-lg font-bold"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto custom-scroll grid grid-cols-1 md:grid-cols-2 gap-5">
+                
+                <!-- Column 1: Keyboard Shortcuts -->
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-2 flex items-center gap-1.5">
+                            <i class="ph ph-keyboard text-base"></i> Desktop Tool Shortcuts
+                        </h3>
+                        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex flex-col gap-2 text-xs">
+                            <div class="flex justify-between"><span>Select / Move / Drag-Box</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">V</kbd></div>
+                            <div class="flex justify-between"><span>Pen / Freehand Draw</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">P</kbd></div>
+                            <div class="flex justify-between"><span>Highlighter Marker</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">H</kbd></div>
+                            <div class="flex justify-between"><span>Add / Edit Text Box</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">T</kbd></div>
+                            <div class="flex justify-between"><span>Rectangle / Circle / Arrow</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">R / C / A</kbd></div>
+                            <div class="flex justify-between"><span>Laser Pointer (Fading Trail)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">L</kbd></div>
+                            <div class="flex justify-between"><span>Spotlight Focus Curtain</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">S</kbd></div>
+                            <div class="flex justify-between"><span>Object Eraser</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">E</kbd></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-2 flex items-center gap-1.5">
+                            <i class="ph ph-command text-base"></i> Editing & Formatting Shortcuts
+                        </h3>
+                        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex flex-col gap-2 text-xs">
+                            <div class="flex justify-between"><span>Bold / Italic / Underline Text</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + B / I / U</kbd></div>
+                            <div class="flex justify-between"><span>Duplicate Selected Item(s)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + D</kbd></div>
+                            <div class="flex justify-between"><span>Select All on Slide</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + A</kbd></div>
+                            <div class="flex justify-between"><span>Undo / Redo</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + Z / Y</kbd></div>
+                            <div class="flex justify-between"><span>Delete Selected Item(s)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Del / Backspace</kbd></div>
+                            <div class="flex justify-between"><span>Pan Canvas View</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Space + Drag</kbd></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Column 2: Key Features & Mobile Touch Guide -->
+                <div class="flex flex-col gap-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-0.5 flex items-center gap-1.5">
+                        <i class="ph ph-device-mobile text-base"></i> Android Touch & Pro Features
+                    </h3>
+
+                    <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">1. Grouped Shapes Menu & Android Drawer</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Tap the <b>Shapes</b> button in the bottom dock to pick Rectangles, Circles, Triangles, Stars, Arrows, or Sticky Notes. On Android phones, tap <b>Style / Board</b> at the top-left to open or hide the editing sheet anytime.</p>
+                    </div>
+
+                    <div class="p-3 rounded-2xl bg-blue-50/60 border border-blue-100">
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">2. Post-Creation Color & Font Editing</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Select any existing text, shape, or drawing using the <b>Select Tool</b>. Change its <b>Font Family</b> (including Hindi Devanagari & Handwriting), <b>Size, B/I/U, Fill Color, Border Color, and Dashed/Dotted Style</b> anytime.</p>
+                    </div>
+
+                    <div class="p-3 rounded-2xl bg-pink-50/60 border border-pink-100">
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">3. Drag-Box Multi-Select & Smart Snap Lines</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Drag across empty space with the Select tool to select multiple items together. Pink dotted alignment guides snap objects cleanly to the center or edges of other items.</p>
+                    </div>
+
+                    <div class="p-3 rounded-2xl bg-amber-50/60 border border-amber-100">
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">4. Two-Finger Pinch Zoom & Pan (Android)</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Use two fingers on Android touchscreens to pinch-zoom in/out and pan across your board smoothly without accidental marks.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeHelpModal()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">Got It, Start Teaching</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal for Clear Slide -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100">
+            <h3 class="font-bold text-base text-slate-900 mb-2">Clear Current Slide?</h3>
+            <p class="text-xs text-slate-600 mb-5">All unlocked items on this slide will be removed. You can press Undo anytime.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                <button onclick="confirmClearBoard()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Clear Slide</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-msg" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-1.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+        Action completed
+    </div>
+
+    <script>
+        /**
+         * TeachBoard Pro - Desktop & Android Touch Engine
+         * - Adaptive Mobile Bottom-Sheet Inspector & Desktop Left Sidebar
+         * - Grouped Shapes Toolbar Button + Floating Shape Picker Popover
+         * - Two-finger Pinch-Zoom & Pan on Android + Mouse/Spacebar Pan on Desktop
+         * - Double-tap & Double-click seamless inline text editing (zero double-text glitch)
+         * - Canva-style smart dotted snap guides + Marquee drag selection
+         */
+
+        const canvas = document.getElementById('board-canvas');
+        const ctx = canvas.getContext('2d');
+        const textEditor = document.getElementById('live-text-editor');
+
+        const SHAPE_TOOLS = ['rect', 'round-rect', 'circle', 'triangle', 'diamond', 'star', 'line', 'arrow', 'double-arrow'];
+
+        const state = {
+            currentTool: 'pen',
+            lastSelectedShape: 'rect',
+            primaryColor: '#0f172a',
+            fillColor: 'transparent',
+            strokeWidth: 4,
+            fontFamily: 'Inter',
+            fontSize: 28,
+            boardTheme: 'white',
+            zenMode: false,
+
+            // Viewport Zoom & Pan
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+            isSpacePressed: false,
+            isPanning: false,
+            panStart: { x: 0, y: 0 },
+
+            // Multi-touch tracking for Android Pinch Zoom & Pan
+            activePointers: new Map(),
+            pinchStartDist: 0,
+            pinchStartZoom: 1,
+            pinchCenterWorld: { x: 0, y: 0 },
+            lastTapTime: 0,
+            lastTapPos: { x: 0, y: 0 },
+
+            // Multi-slide storage
+            slides: [{ objects: [], history: [[]], historyIndex: 0 }],
+            currentSlideIndex: 0,
+
+            // Selection & Manipulation
+            selectedIds: [],
+            marqueeBox: null,
+            snapGuides: [],
+            isDrawing: false,
+            activeObject: null,
+            dragMode: null,
+            dragStart: { x: 0, y: 0 },
+            initialGroupBounds: null,
+            initialSnapshots: null,
+            editingTextId: null,
+
+            // Ephemeral pointers
+            laserTrail: [],
+            spotlightPos: null
+        };
+
+        function currentSlide() {
+            return state.slides[state.currentSlideIndex];
+        }
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            render();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        let toastTimer;
+        function showToast(msg) {
+            const el = document.getElementById('toast-msg');
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('opacity-0'), 1800);
+        }
+
+        function toWorld(clientX, clientY) {
+            return {
+                x: (clientX - state.panX) / state.zoom,
+                y: (clientY - state.panY) / state.zoom
+            };
+        }
+
+        function toScreen(worldX, worldY) {
+            return {
+                x: worldX * state.zoom + state.panX,
+                y: worldY * state.zoom + state.panY
+            };
+        }
+
+        // ==========================================
+        // MOBILE DRAWER & SHAPES POPOVER CONTROLS
+        // ==========================================
+        function toggleMobileInspector() {
+            const panel = document.getElementById('smart-inspector');
+            const isOpen = panel.classList.contains('mobile-open');
+            panel.classList.toggle('mobile-open', !isOpen);
+            panel.classList.toggle('mobile-closed', isOpen);
+        }
+
+        function openMobileInspector() {
+            const panel = document.getElementById('smart-inspector');
+            panel.classList.remove('mobile-closed');
+            panel.classList.add('mobile-open');
+        }
+
+        function closeMobileInspector() {
+            const panel = document.getElementById('smart-inspector');
+            panel.classList.remove('mobile-open');
+            panel.classList.add('mobile-closed');
+        }
+
+        function toggleShapesPopover(e) {
+            if (e) e.stopPropagation();
+            const pop = document.getElementById('shapes-popover');
+            const isHidden = pop.classList.contains('hidden');
+            if (isHidden) {
+                pop.classList.remove('hidden');
+            } else {
+                pop.classList.add('hidden');
+            }
+        }
+
+        function closeShapesPopover() {
+            document.getElementById('shapes-popover').classList.add('hidden');
+        }
+
+        function pickShape(shapeType, iconClass) {
+            state.lastSelectedShape = shapeType;
+            document.getElementById('active-shape-icon').className = `ph ${iconClass} text-xl`;
+            closeShapesPopover();
+            selectTool(shapeType);
+        }
+
+        // ==========================================
+        // HELP MODAL & UI CONTROLS
+        // ==========================================
+        function openHelpModal() {
+            commitTextEditor();
+            closeShapesPopover();
+            document.getElementById('help-modal').classList.remove('hidden');
+        }
+
+        function closeHelpModal() {
+            document.getElementById('help-modal').classList.add('hidden');
+        }
+
+        function toggleZenMode() {
+            state.zenMode = !state.zenMode;
+            closeShapesPopover();
+            const ids = ['top-left-header', 'smart-inspector', 'top-right-actions', 'main-toolbar', 'slide-manager'];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.toggle('opacity-0', state.zenMode);
+                el.classList.toggle('pointer-events-none', state.zenMode);
+            });
+            document.getElementById('zen-icon').className = state.zenMode ? 'ph ph-eye text-lg text-blue-600' : 'ph ph-eye-slash text-lg';
+            showToast(state.zenMode ? 'Clean Screen-Share Mode ON' : 'Toolbars Restored');
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => showToast('Fullscreen blocked'));
+                document.getElementById('fullscreen-icon').className = 'ph ph-corners-in text-lg';
+            } else {
+                document.exitFullscreen();
+                document.getElementById('fullscreen-icon').className = 'ph ph-corners-out text-lg';
+            }
+        }
+
+        function setBoardTheme(theme) {
+            state.boardTheme = theme;
+            ['white', 'ruled', 'grid', 'dark'].forEach(t => {
+                const btn = document.getElementById(`bg-btn-${t}`);
+                btn.classList.toggle('border-2', t === theme);
+                btn.classList.toggle('border-blue-600', t === theme);
+            });
+            if (theme === 'dark' && state.primaryColor === '#0f172a') setPrimaryColor('#ffffff');
+            else if (theme !== 'dark' && state.primaryColor === '#ffffff') setPrimaryColor('#0f172a');
+            render();
+        }
+
+        function changeZoom(delta) {
+            commitTextEditor();
+            const oldZoom = state.zoom;
+            const newZoom = Math.max(0.4, Math.min(2.5, +(oldZoom + delta).toFixed(2)));
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight / 2;
+            state.panX = cx - (cx - state.panX) * (newZoom / oldZoom);
+            state.panY = cy - (cy - state.panY) * (newZoom / oldZoom);
+            state.zoom = newZoom;
+            document.getElementById('zoom-val').textContent = `${Math.round(state.zoom * 100)}%`;
+            render();
+        }
+
+        function resetZoom() {
+            commitTextEditor();
+            state.zoom = 1;
+            state.panX = 0;
+            state.panY = 0;
+            document.getElementById('zoom-val').textContent = '100%';
+            render();
+        }
+
+        // ==========================================
+        // TOOL SELECTION & SMART INSPECTOR SYNC
+        // ==========================================
+        function selectTool(tool) {
+            commitTextEditor();
+            closeShapesPopover();
+            state.currentTool = tool;
+            state.spotlightPos = null;
+
+            if (tool !== 'select') {
+                state.selectedIds = [];
+                syncInspectorPanel();
+            }
+
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            if (SHAPE_TOOLS.includes(tool)) {
+                document.getElementById('tool-shapes-group').classList.add('active');
+            } else {
+                const activeBtn = document.getElementById(`tool-${tool}`);
+                if (activeBtn) activeBtn.classList.add('active');
+            }
+
+            if (tool === 'select') canvas.style.cursor = 'default';
+            else if (tool === 'text') canvas.style.cursor = 'text';
+            else if (tool === 'eraser') canvas.style.cursor = 'cell';
+            else canvas.style.cursor = 'crosshair';
+
+            render();
+        }
+
+        function getSelectedObjects() {
+            return currentSlide().objects.filter(o => state.selectedIds.includes(o.id));
+        }
+
+        function deselectAll() {
+            state.selectedIds = [];
+            syncInspectorPanel();
+            if (window.innerWidth < 768) closeMobileInspector();
+            render();
+        }
+
+        function syncInspectorPanel() {
+            const selected = getSelectedObjects();
+            const boardMode = document.getElementById('inspector-board-mode');
+            const objMode = document.getElementById('inspector-object-mode');
+            const mobLabel = document.getElementById('mobile-trigger-label');
+
+            if (selected.length === 0) {
+                boardMode.classList.remove('hidden');
+                boardMode.classList.add('flex');
+                objMode.classList.add('hidden');
+                objMode.classList.remove('flex');
+                if (mobLabel) mobLabel.textContent = 'Style / Board';
+                return;
+            }
+
+            boardMode.classList.add('hidden');
+            boardMode.classList.remove('flex');
+            objMode.classList.remove('hidden');
+            objMode.classList.add('flex');
+            if (mobLabel) mobLabel.textContent = `Edit (${selected.length})`;
+
+            document.getElementById('selection-count-badge').textContent =
+                selected.length === 1 ? '1 Item Selected' : `${selected.length} Items Selected`;
+
+            const hasText = selected.some(o => o.type === 'text' || o.type === 'sticky');
+            const hasFillable = selected.some(o => ['rect', 'round-rect', 'circle', 'triangle', 'diamond', 'star', 'sticky'].includes(o.type));
+            const hasStroke = selected.some(o => o.type !== 'text');
+
+            document.getElementById('obj-text-section').classList.toggle('hidden', !hasText);
+            document.getElementById('obj-text-section').classList.toggle('flex', hasText);
+
+            document.getElementById('obj-fill-section').classList.toggle('hidden', !hasFillable);
+            document.getElementById('obj-stroke-style-section').classList.toggle('hidden', !hasStroke);
+            document.getElementById('obj-stroke-style-section').classList.toggle('flex', hasStroke);
+
+            const first = selected[0];
+            if (hasText) {
+                const textObj = selected.find(o => o.type === 'text' || o.type === 'sticky');
+                document.getElementById('obj-font-family').value = textObj.fontFamily || 'Inter';
+                document.getElementById('obj-font-size-label').textContent = `${Math.round(textObj.fontSize || 28)}px`;
+                document.getElementById('btn-obj-bold').classList.toggle('bg-blue-600', !!textObj.bold);
+                document.getElementById('btn-obj-bold').classList.toggle('text-white', !!textObj.bold);
+                document.getElementById('btn-obj-italic').classList.toggle('bg-blue-600', !!textObj.italic);
+                document.getElementById('btn-obj-italic').classList.toggle('text-white', !!textObj.italic);
+                document.getElementById('btn-obj-underline').classList.toggle('bg-blue-600', !!textObj.underline);
+                document.getElementById('btn-obj-underline').classList.toggle('text-white', !!textObj.underline);
+            }
+
+            if (hasStroke && first.strokeWidth) {
+                document.getElementById('obj-stroke-slider').value = first.strokeWidth;
+                document.getElementById('obj-stroke-val').textContent = `${first.strokeWidth}px`;
+            }
+
+            const anyLocked = selected.some(o => o.locked);
+            const lockBtn = document.getElementById('btn-lock-obj');
+            lockBtn.innerHTML = anyLocked
+                ? '<i class="ph ph-lock-key text-sm text-amber-600"></i> Unlock'
+                : '<i class="ph ph-lock-open text-sm"></i> Lock';
+        }
+
+        // Default Property Setters
+        function setPrimaryColor(color) {
+            state.primaryColor = color;
+            document.querySelectorAll('.color-dot').forEach(dot => {
+                dot.classList.toggle('ring-2', dot.dataset.color === color);
+                dot.classList.toggle('ring-offset-1', dot.dataset.color === color);
+                dot.classList.toggle('ring-blue-500', dot.dataset.color === color);
+            });
+            if (!textEditor.classList.contains('hidden')) textEditor.style.color = color;
+        }
+
+        function setFillColor(color) {
+            state.fillColor = color;
+            document.querySelectorAll('.fill-dot').forEach(dot => {
+                dot.classList.toggle('ring-2', dot.dataset.fill === color);
+                dot.classList.toggle('ring-offset-1', dot.dataset.fill === color);
+                dot.classList.toggle('ring-blue-500', dot.dataset.fill === color);
+            });
+        }
+
+        function setStrokeWidth(val) {
+            state.strokeWidth = parseInt(val, 10);
+            document.getElementById('default-stroke-val').textContent = `${state.strokeWidth}px`;
+        }
+
+        // Post-Creation Object Property Updaters
+        function updateSelectedColor(color) {
+            const sel = getSelectedObjects();
+            if (!sel.length) return;
+            sel.forEach(o => o.color = color);
+            saveHistory();
+            render();
+        }
+
+        function updateSelectedFill(fill) {
+            const sel = getSelectedObjects();
+            if (!sel.length) return;
+            sel.forEach(o => {
+                if (['rect', 'round-rect', 'circle', 'triangle', 'diamond', 'star', 'sticky'].includes(o.type)) {
+                    o.fill = fill;
+                }
+            });
+            saveHistory();
+            render();
+        }
+
+        function updateSelectedStrokeWidth(val) {
+            const num = parseInt(val, 10);
+            document.getElementById('obj-stroke-val').textContent = `${num}px`;
+            getSelectedObjects().forEach(o => {
+                if (o.type !== 'text') o.strokeWidth = num;
+            });
+            saveHistory();
+            render();
+        }
+
+        function updateSelectedDash(style) {
+            getSelectedObjects().forEach(o => {
+                if (o.type !== 'text') o.dashStyle = style;
+            });
+            saveHistory();
+            render();
+        }
+
+        function updateSelectedFontFamily(font) {
+            state.fontFamily = font;
+            getSelectedObjects().forEach(o => {
+                if (o.type === 'text' || o.type === 'sticky') {
+                    o.fontFamily = font;
+                    if (o.type === 'text') recalculateTextBounds(o);
+                }
+            });
+            saveHistory();
+            render();
+        }
+
+        function changeSelectedFontSize(delta) {
+            getSelectedObjects().forEach(o => {
+                if (o.type === 'text' || o.type === 'sticky') {
+                    o.fontSize = Math.max(12, Math.min(160, (o.fontSize || 28) + delta));
+                    if (o.type === 'text') recalculateTextBounds(o);
+                }
+            });
+            syncInspectorPanel();
+            saveHistory();
+            render();
+        }
+
+        function toggleSelectedFormat(prop) {
+            const sel = getSelectedObjects().filter(o => o.type === 'text' || o.type === 'sticky');
+            if (!sel.length) return;
+            const targetVal = !sel[0][prop];
+            sel.forEach(o => {
+                o[prop] = targetVal;
+                if (o.type === 'text') recalculateTextBounds(o);
+            });
+            syncInspectorPanel();
+            saveHistory();
+            render();
+        }
+
+        // ==========================================
+        // CANVA-STYLE TOOLBAR ALIGNMENT & ARRANGEMENT
+        // ==========================================
+        function alignSelected(direction) {
+            const sel = getSelectedObjects().filter(o => !o.locked);
+            if (!sel.length) return;
+
+            let refBounds;
+            if (sel.length === 1) {
+                const topLeft = toWorld(0, 0);
+                const botRight = toWorld(window.innerWidth, window.innerHeight);
+                refBounds = { x: topLeft.x + 30, y: topLeft.y + 40, w: (botRight.x - topLeft.x) - 60, h: (botRight.y - topLeft.y) - 80 };
+            } else {
+                refBounds = getGroupBounds(sel);
+            }
+
+            sel.forEach(obj => {
+                const b = getObjectBounds(obj);
+                let dx = 0, dy = 0;
+                if (direction === 'left') dx = refBounds.x - b.x;
+                else if (direction === 'center-h') dx = (refBounds.x + refBounds.w / 2) - (b.x + b.w / 2);
+                else if (direction === 'right') dx = (refBounds.x + refBounds.w) - (b.x + b.w);
+                else if (direction === 'top') dy = refBounds.y - b.y;
+                else if (direction === 'center-v') dy = (refBounds.y + refBounds.h / 2) - (b.y + b.h / 2);
+                else if (direction === 'bottom') dy = (refBounds.y + refBounds.h) - (b.y + b.h);
+                moveObjectBy(obj, dx, dy);
+            });
+
+            saveHistory();
+            render();
+        }
+
+        function changeLayerOrder(dir) {
+            const objs = currentSlide().objects;
+            const selected = objs.filter(o => state.selectedIds.includes(o.id));
+            const unselected = objs.filter(o => !state.selectedIds.includes(o.id));
+            currentSlide().objects = dir === 'front' ? [...unselected, ...selected] : [...selected, ...unselected];
+            saveHistory();
+            render();
+        }
+
+        function toggleLockSelected() {
+            const sel = getSelectedObjects();
+            if (!sel.length) return;
+            const nextState = !sel.some(o => o.locked);
+            sel.forEach(o => o.locked = nextState);
+            syncInspectorPanel();
+            saveHistory();
+            render();
+            showToast(nextState ? 'Items Locked' : 'Items Unlocked');
+        }
+
+        function duplicateSelected() {
+            const sel = getSelectedObjects();
+            if (!sel.length) return;
+            const newIds = [];
+            sel.forEach(o => {
+                const copy = JSON.parse(JSON.stringify(o));
+                copy.id = Date.now() + Math.random();
+                copy.locked = false;
+                moveObjectBy(copy, 24, 24);
+                currentSlide().objects.push(copy);
+                newIds.push(copy.id);
+            });
+            state.selectedIds = newIds;
+            syncInspectorPanel();
+            saveHistory();
+            render();
+            showToast('Duplicated');
+        }
+
+        function deleteSelected() {
+            const sel = getSelectedObjects();
+            if (!sel.length) return;
+            const lockedCount = sel.filter(o => o.locked).length;
+            currentSlide().objects = currentSlide().objects.filter(o => !state.selectedIds.includes(o.id) || o.locked);
+            state.selectedIds = [];
+            syncInspectorPanel();
+            if (window.innerWidth < 768) closeMobileInspector();
+            saveHistory();
+            render();
+            if (lockedCount > 0) showToast('Locked items skipped');
+        }
+
+        function addStickyNote() {
+            selectTool('select');
+            const center = toWorld(window.innerWidth / 2 - 90, window.innerHeight / 2 - 75);
+            const note = {
+                id: Date.now() + Math.random(),
+                type: 'sticky',
+                x1: center.x,
+                y1: center.y,
+                x2: center.x + 185,
+                y2: center.y + 145,
+                color: '#1e293b',
+                fill: '#fef08a',
+                strokeWidth: 2,
+                text: 'Key Note:\nDouble-tap to edit',
+                fontFamily: 'Caveat',
+                fontSize: 24,
+                bold: false,
+                italic: false,
+                underline: false
+            };
+            currentSlide().objects.push(note);
+            state.selectedIds = [note.id];
+            syncInspectorPanel();
+            saveHistory();
+            render();
+        }
+
+        // ==========================================
+        // SEAMLESS IN-PLACE TEXT EDITING (NO DOUBLE-TEXT GLITCH)
+        // ==========================================
+        function openTextEditor(worldX, worldY, existingObj = null) {
+            state.editingTextId = existingObj ? existingObj.id : null;
+
+            const fontSize = existingObj ? (existingObj.fontSize || 28) : state.fontSize;
+            const fontFamily = existingObj ? (existingObj.fontFamily || 'Inter') : state.fontFamily;
+            const color = existingObj ? existingObj.color : state.primaryColor;
+            const bold = existingObj ? !!existingObj.bold : false;
+            const italic = existingObj ? !!existingObj.italic : false;
+            const underline = existingObj ? !!existingObj.underline : false;
+
+            const screenPos = toScreen(worldX, worldY);
+            textEditor.dataset.worldX = worldX;
+            textEditor.dataset.worldY = worldY;
+
+            textEditor.value = existingObj ? existingObj.text : '';
+            textEditor.style.left = `${Math.max(12, Math.min(window.innerWidth - 130, screenPos.x))}px`;
+            textEditor.style.top = `${Math.max(56, Math.min(window.innerHeight - 120, screenPos.y))}px`;
+            textEditor.style.fontSize = `${fontSize * state.zoom}px`;
+            textEditor.style.fontFamily = `'${fontFamily}', sans-serif`;
+            textEditor.style.color = color;
+            textEditor.style.fontWeight = bold ? 'bold' : 'normal';
+            textEditor.style.fontStyle = italic ? 'italic' : 'normal';
+            textEditor.style.textDecoration = underline ? 'underline' : 'none';
+
+            textEditor.classList.remove('hidden');
+            autoResizeTextarea();
+            render();
+            setTimeout(() => textEditor.focus(), 15);
+        }
+
+        function autoResizeTextarea() {
+            textEditor.style.width = 'auto';
+            textEditor.style.height = 'auto';
+            textEditor.style.width = `${Math.max(105, Math.min(window.innerWidth - 32, textEditor.scrollWidth + 18))}px`;
+            textEditor.style.height = `${Math.max(38, textEditor.scrollHeight + 6)}px`;
+        }
+
+        textEditor.addEventListener('input', autoResizeTextarea);
+        textEditor.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+                commitTextEditor();
+            }
+            e.stopPropagation();
+        });
+
+        function commitTextEditor() {
+            if (textEditor.classList.contains('hidden')) return;
+
+            const rawText = textEditor.value.trimEnd();
+            const worldX = parseFloat(textEditor.dataset.worldX);
+            const worldY = parseFloat(textEditor.dataset.worldY);
+            const editId = state.editingTextId;
+
+            textEditor.classList.add('hidden');
+            state.editingTextId = null;
+
+            if (editId) {
+                const obj = currentSlide().objects.find(o => o.id === editId);
+                if (obj) {
+                    if (!rawText && obj.type === 'text') {
+                        currentSlide().objects = currentSlide().objects.filter(o => o.id !== editId);
+                    } else {
+                        obj.text = rawText;
+                        if (obj.type === 'text') recalculateTextBounds(obj);
+                    }
+                    saveHistory();
+                }
+            } else if (rawText) {
+                const newTextObj = {
+                    id: Date.now() + Math.random(),
+                    type: 'text',
+                    x: worldX,
+                    y: worldY,
+                    text: rawText,
+                    fontFamily: state.fontFamily,
+                    fontSize: state.fontSize,
+                    color: state.primaryColor,
+                    bold: false,
+                    italic: false,
+                    underline: false,
+                    width: 100,
+                    height: 36
+                };
+                recalculateTextBounds(newTextObj);
+                currentSlide().objects.push(newTextObj);
+                saveHistory();
+            }
+
+            textEditor.value = '';
+            render();
+        }
+
+        function recalculateTextBounds(obj) {
+            ctx.save();
+            const family = obj.fontFamily || 'Inter';
+            ctx.font = `${obj.italic ? 'italic ' : ''}${obj.bold ? 'bold ' : ''}${obj.fontSize}px '${family}', sans-serif`;
+            const lines = (obj.text || ' ').split('\n');
+            let maxW = 24;
+            lines.forEach(line => {
+                const w = ctx.measureText(line || ' ').width;
+                if (w > maxW) maxW = w;
+            });
+            ctx.restore();
+            obj.width = maxW + 12;
+            obj.height = lines.length * (obj.fontSize * 1.3) + 8;
+        }
+
+        // ==========================================
+        // GEOMETRY, BOUNDS & CANVA SMART SNAP GUIDES
+        // ==========================================
+        function getObjectBounds(obj) {
+            if (obj.type === 'pen' || obj.type === 'highlighter') {
+                if (!obj.points || !obj.points.length) return { x: 0, y: 0, w: 0, h: 0 };
+                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                obj.points.forEach(p => {
+                    if (p.x < minX) minX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y > maxY) maxY = p.y;
+                });
+                const pad = (obj.strokeWidth || 4) / 2 + 4;
+                return { x: minX - pad, y: minY - pad, w: Math.max(16, maxX - minX + pad * 2), h: Math.max(16, maxY - minY + pad * 2) };
+            } else if (obj.type === 'text') {
+                return { x: obj.x, y: obj.y, w: obj.width, h: obj.height };
+            } else {
+                const minX = Math.min(obj.x1, obj.x2);
+                const minY = Math.min(obj.y1, obj.y2);
+                return { x: minX, y: minY, w: Math.max(14, Math.abs(obj.x2 - obj.x1)), h: Math.max(14, Math.abs(obj.y2 - obj.y1)) };
+            }
+        }
+
+        function getGroupBounds(objs) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            objs.forEach(o => {
+                const b = getObjectBounds(o);
+                if (b.x < minX) minX = b.x;
+                if (b.y < minY) minY = b.y;
+                if (b.x + b.w > maxX) maxX = b.x + b.w;
+                if (b.y + b.h > maxY) maxY = b.y + b.h;
+            });
+            return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+        }
+
+        function hitTestObject(obj, px, py) {
+            const b = getObjectBounds(obj);
+            const m = 12; // Slightly larger hit target for Android fingers
+            return px >= b.x - m && px <= b.x + b.w + m && py >= b.y - m && py <= b.y + b.h + m;
+        }
+
+        function boxesIntersect(a, b) {
+            return !(b.x > a.x + a.w || b.x + b.w < a.x || b.y > a.y + a.h || b.y + b.h < a.y);
+        }
+
+        function getResizeHandleAt(bounds, px, py) {
+            const r = 16 / state.zoom; // Touch-friendly corner hit radius
+            const corners = {
+                'resize-tl': { x: bounds.x, y: bounds.y },
+                'resize-tr': { x: bounds.x + bounds.w, y: bounds.y },
+                'resize-bl': { x: bounds.x, y: bounds.y + bounds.h },
+                'resize-br': { x: bounds.x + bounds.w, y: bounds.y + bounds.h }
+            };
+            for (const [key, pt] of Object.entries(corners)) {
+                if (Math.hypot(px - pt.x, py - pt.y) <= r) return key;
+            }
+            return null;
+        }
+
+        function moveObjectBy(obj, dx, dy) {
+            if (obj.type === 'pen' || obj.type === 'highlighter') {
+                obj.points.forEach(p => { p.x += dx; p.y += dy; });
+            } else if (obj.type === 'text') {
+                obj.x += dx;
+                obj.y += dy;
+            } else {
+                obj.x1 += dx; obj.y1 += dy;
+                obj.x2 += dx; obj.y2 += dy;
+            }
+        }
+
+        function computeSmartSnap(movingBounds) {
+            const snapThreshold = 6 / state.zoom;
+            const guides = [];
+            let snapDx = 0;
+            let snapDy = 0;
+
+            const viewCenter = toWorld(window.innerWidth / 2, window.innerHeight / 2);
+            const vTargets = [viewCenter.x];
+            const hTargets = [viewCenter.y];
+
+            currentSlide().objects.forEach(o => {
+                if (state.selectedIds.includes(o.id)) return;
+                const b = getObjectBounds(o);
+                vTargets.push(b.x, b.x + b.w / 2, b.x + b.w);
+                hTargets.push(b.y, b.y + b.h / 2, b.y + b.h);
+            });
+
+            const mLeft = movingBounds.x;
+            const mCenterX = movingBounds.x + movingBounds.w / 2;
+            const mRight = movingBounds.x + movingBounds.w;
+
+            for (const tx of vTargets) {
+                if (Math.abs(mCenterX - tx) < snapThreshold) {
+                    snapDx = tx - mCenterX;
+                    guides.push({ type: 'v', pos: tx });
+                    break;
+                } else if (Math.abs(mLeft - tx) < snapThreshold) {
+                    snapDx = tx - mLeft;
+                    guides.push({ type: 'v', pos: tx });
+                    break;
+                } else if (Math.abs(mRight - tx) < snapThreshold) {
+                    snapDx = tx - mRight;
+                    guides.push({ type: 'v', pos: tx });
+                    break;
+                }
+            }
+
+            const mTop = movingBounds.y;
+            const mCenterY = movingBounds.y + movingBounds.h / 2;
+            const mBottom = movingBounds.y + movingBounds.h;
+
+            for (const ty of hTargets) {
+                if (Math.abs(mCenterY - ty) < snapThreshold) {
+                    snapDy = ty - mCenterY;
+                    guides.push({ type: 'h', pos: ty });
+                    break;
+                } else if (Math.abs(mTop - ty) < snapThreshold) {
+                    snapDy = ty - mTop;
+                    guides.push({ type: 'h', pos: ty });
+                    break;
+                } else if (Math.abs(mBottom - ty) < snapThreshold) {
+                    snapDy = ty - mBottom;
+                    guides.push({ type: 'h', pos: ty });
+                    break;
+                }
+            }
+
+            state.snapGuides = guides;
+            return { snapDx, snapDy };
+        }
+
+        // ==========================================
+        // MULTI-TOUCH (ANDROID PINCH ZOOM) & POINTER EVENTS
+        // ==========================================
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+            closeShapesPopover();
+
+            if (!textEditor.classList.contains('hidden')) {
+                commitTextEditor();
+                return;
+            }
+
+            state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            // Two-finger Pinch-Zoom & Pan on Android Touchscreens
+            if (state.activePointers.size === 2) {
+                state.isDrawing = false;
+                state.activeObject = null;
+                const pts = Array.from(state.activePointers.values());
+                state.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                state.pinchStartZoom = state.zoom;
+                const midX = (pts[0].x + pts[1].x) / 2;
+                const midY = (pts[0].y + pts[1].y) / 2;
+                state.pinchCenterWorld = toWorld(midX, midY);
+                return;
+            }
+
+            // Desktop Spacebar + Drag Panning
+            if (state.isSpacePressed) {
+                state.isPanning = true;
+                state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+                canvas.style.cursor = 'grabbing';
+                return;
+            }
+
+            // Touch Double-Tap detection for editing text on Android
+            const now = performance.now();
+            if (e.pointerType === 'touch' && now - state.lastTapTime < 320 && Math.hypot(e.clientX - state.lastTapPos.x, e.clientY - state.lastTapPos.y) < 30) {
+                const pos = toWorld(e.clientX, e.clientY);
+                const hitText = [...currentSlide().objects].reverse().find(o => (o.type === 'text' || o.type === 'sticky') && hitTestObject(o, pos.x, pos.y));
+                if (hitText) {
+                    state.selectedIds = [];
+                    syncInspectorPanel();
+                    const editX = hitText.type === 'sticky' ? Math.min(hitText.x1, hitText.x2) + 12 : hitText.x;
+                    const editY = hitText.type === 'sticky' ? Math.min(hitText.y1, hitText.y2) + 12 : hitText.y;
+                    openTextEditor(editX, editY, hitText);
+                    state.lastTapTime = 0;
+                    return;
+                }
+            }
+            state.lastTapTime = now;
+            state.lastTapPos = { x: e.clientX, y: e.clientY };
+
+            const pos = toWorld(e.clientX, e.clientY);
+
+            if (state.currentTool === 'laser') {
+                state.isDrawing = true;
+                state.laserTrail.push({ x: pos.x, y: pos.y, time: performance.now() });
+                return;
+            }
+
+            if (state.currentTool === 'spotlight') {
+                state.isDrawing = true;
+                state.spotlightPos = pos;
+                render();
+                return;
+            }
+
+            if (state.currentTool === 'text') {
+                const existingText = [...currentSlide().objects].reverse().find(o => (o.type === 'text' || o.type === 'sticky') && hitTestObject(o, pos.x, pos.y));
+                if (existingText) {
+                    const editX = existingText.type === 'sticky' ? Math.min(existingText.x1, existingText.x2) + 12 : existingText.x;
+                    const editY = existingText.type === 'sticky' ? Math.min(existingText.y1, existingText.y2) + 12 : existingText.y;
+                    openTextEditor(editX, editY, existingText);
+                } else {
+                    openTextEditor(pos.x, pos.y - 14);
+                }
+                return;
+            }
+
+            if (state.currentTool === 'select') {
+                const selected = getSelectedObjects();
+                if (selected.length > 0 && !selected.some(o => o.locked)) {
+                    const gBounds = getGroupBounds(selected);
+                    const handle = getResizeHandleAt(gBounds, pos.x, pos.y);
+                    if (handle) {
+                        state.isDrawing = true;
+                        state.dragMode = handle;
+                        state.dragStart = pos;
+                        state.initialGroupBounds = { ...gBounds };
+                        state.initialSnapshots = JSON.parse(JSON.stringify(selected));
+                        return;
+                    }
+                }
+
+                const hit = [...currentSlide().objects].reverse().find(o => hitTestObject(o, pos.x, pos.y));
+                if (hit) {
+                    if (e.shiftKey) {
+                        if (state.selectedIds.includes(hit.id)) {
+                            state.selectedIds = state.selectedIds.filter(id => id !== hit.id);
+                        } else {
+                            state.selectedIds.push(hit.id);
+                        }
+                    } else if (!state.selectedIds.includes(hit.id)) {
+                        state.selectedIds = [hit.id];
+                    }
+
+                    const activeSel = getSelectedObjects();
+                    if (activeSel.length > 0 && !activeSel.some(o => o.locked)) {
+                        state.isDrawing = true;
+                        state.dragMode = 'move';
+                        state.dragStart = pos;
+                        state.initialGroupBounds = getGroupBounds(activeSel);
+                        state.initialSnapshots = JSON.parse(JSON.stringify(activeSel));
+                    }
+                    syncInspectorPanel();
+                    render();
+                } else {
+                    if (!e.shiftKey) state.selectedIds = [];
+                    state.isDrawing = true;
+                    state.dragMode = 'marquee';
+                    state.marqueeBox = { x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+                    syncInspectorPanel();
+                    render();
+                }
+                return;
+            }
+
+            if (state.currentTool === 'eraser') {
+                state.isDrawing = true;
+                eraseAt(pos.x, pos.y);
+                return;
+            }
+
+            // Drawing or Shape creation
+            state.isDrawing = true;
+            if (state.currentTool === 'pen' || state.currentTool === 'highlighter') {
+                state.activeObject = {
+                    id: Date.now() + Math.random(),
+                    type: state.currentTool,
+                    color: state.primaryColor,
+                    strokeWidth: state.currentTool === 'highlighter' ? Math.max(18, state.strokeWidth * 3) : state.strokeWidth,
+                    points: [{ x: pos.x, y: pos.y }]
+                };
+            } else {
+                state.activeObject = {
+                    id: Date.now() + Math.random(),
+                    type: state.currentTool,
+                    color: state.primaryColor,
+                    fill: state.fillColor,
+                    strokeWidth: state.strokeWidth,
+                    dashStyle: 'solid',
+                    x1: pos.x,
+                    y1: pos.y,
+                    x2: pos.x,
+                    y2: pos.y
+                };
+            }
+            render();
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (state.activePointers.has(e.pointerId)) {
+                state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }
+
+            // Two-finger Pinch-Zoom & Pan update
+            if (state.activePointers.size === 2) {
+                const pts = Array.from(state.activePointers.values());
+                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                const midX = (pts[0].x + pts[1].x) / 2;
+                const midY = (pts[0].y + pts[1].y) / 2;
+                if (state.pinchStartDist > 10) {
+                    const nextZoom = Math.max(0.4, Math.min(2.5, state.pinchStartZoom * (dist / state.pinchStartDist)));
+                    state.zoom = nextZoom;
+                    state.panX = midX - state.pinchCenterWorld.x * nextZoom;
+                    state.panY = midY - state.pinchCenterWorld.y * nextZoom;
+                    document.getElementById('zoom-val').textContent = `${Math.round(state.zoom * 100)}%`;
+                    render();
+                }
+                return;
+            }
+
+            if (state.isPanning) {
+                state.panX = e.clientX - state.panStart.x;
+                state.panY = e.clientY - state.panStart.y;
+                render();
+                return;
+            }
+
+            const pos = toWorld(e.clientX, e.clientY);
+
+            if (state.currentTool === 'select' && !state.isDrawing) {
+                const sel = getSelectedObjects();
+                if (sel.length > 0) {
+                    const h = getResizeHandleAt(getGroupBounds(sel), pos.x, pos.y);
+                    if (h === 'resize-tl' || h === 'resize-br') canvas.style.cursor = 'nwse-resize';
+                    else if (h === 'resize-tr' || h === 'resize-bl') canvas.style.cursor = 'nesw-resize';
+                    else if (sel.some(o => hitTestObject(o, pos.x, pos.y))) canvas.style.cursor = 'move';
+                    else canvas.style.cursor = 'default';
+                } else {
+                    const hover = currentSlide().objects.some(o => hitTestObject(o, pos.x, pos.y));
+                    canvas.style.cursor = hover ? 'move' : 'default';
+                }
+            }
+
+            if (!state.isDrawing) return;
+
+            if (state.currentTool === 'laser') {
+                state.laserTrail.push({ x: pos.x, y: pos.y, time: performance.now() });
+                return;
+            }
+
+            if (state.currentTool === 'spotlight') {
+                state.spotlightPos = pos;
+                render();
+                return;
+            }
+
+            if (state.currentTool === 'eraser') {
+                eraseAt(pos.x, pos.y);
+                return;
+            }
+
+            if (state.currentTool === 'select') {
+                if (state.dragMode === 'marquee') {
+                    state.marqueeBox.x2 = pos.x;
+                    state.marqueeBox.y2 = pos.y;
+                    const selRect = {
+                        x: Math.min(state.marqueeBox.x1, state.marqueeBox.x2),
+                        y: Math.min(state.marqueeBox.y1, state.marqueeBox.y2),
+                        w: Math.abs(state.marqueeBox.x2 - state.marqueeBox.x1),
+                        h: Math.abs(state.marqueeBox.y2 - state.marqueeBox.y1)
+                    };
+                    state.selectedIds = currentSlide().objects
+                        .filter(o => boxesIntersect(selRect, getObjectBounds(o)))
+                        .map(o => o.id);
+                    render();
+                } else if (state.dragMode === 'move') {
+                    const rawDx = pos.x - state.dragStart.x;
+                    const rawDy = pos.y - state.dragStart.y;
+                    const candidateBounds = {
+                        x: state.initialGroupBounds.x + rawDx,
+                        y: state.initialGroupBounds.y + rawDy,
+                        w: state.initialGroupBounds.w,
+                        h: state.initialGroupBounds.h
+                    };
+                    const { snapDx, snapDy } = computeSmartSnap(candidateBounds);
+                    const finalDx = rawDx + snapDx;
+                    const finalDy = rawDy + snapDy;
+
+                    state.initialSnapshots.forEach(snap => {
+                        const liveObj = currentSlide().objects.find(o => o.id === snap.id);
+                        if (liveObj) {
+                            Object.assign(liveObj, JSON.parse(JSON.stringify(snap)));
+                            moveObjectBy(liveObj, finalDx, finalDy);
+                        }
+                    });
+                    render();
+                } else if (state.dragMode && state.dragMode.startsWith('resize')) {
+                    applyGroupResize(pos);
+                    render();
+                }
+                return;
+            }
+
+            if (state.activeObject) {
+                if (state.activeObject.type === 'pen' || state.activeObject.type === 'highlighter') {
+                    state.activeObject.points.push({ x: pos.x, y: pos.y });
+                } else {
+                    state.activeObject.x2 = pos.x;
+                    state.activeObject.y2 = pos.y;
+                }
+                render();
+            }
+        });
+
+        function handlePointerEnd(e) {
+            state.activePointers.delete(e.pointerId);
+
+            if (state.isPanning) {
+                state.isPanning = false;
+                canvas.style.cursor = state.isSpacePressed ? 'grab' : 'default';
+                return;
+            }
+
+            if (!state.isDrawing) return;
+            state.isDrawing = false;
+
+            if (state.currentTool === 'spotlight') {
+                state.spotlightPos = null;
+                render();
+                return;
+            }
+
+            if (state.currentTool === 'select') {
+                if (state.dragMode === 'marquee') {
+                    state.marqueeBox = null;
+                    syncInspectorPanel();
+                } else if (state.dragMode) {
+                    state.snapGuides = [];
+                    saveHistory();
+                    syncInspectorPanel();
+                }
+                state.dragMode = null;
+                render();
+                return;
+            }
+
+            if (state.activeObject) {
+                const obj = state.activeObject;
+                let valid = true;
+                if (obj.points && obj.points.length < 2) {
+                    obj.points.push({ x: obj.points[0].x + 0.5, y: obj.points[0].y + 0.5 });
+                } else if (!obj.points && Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) < 4) {
+                    valid = false;
+                }
+                if (valid) {
+                    currentSlide().objects.push(obj);
+                    saveHistory();
+                }
+                state.activeObject = null;
+                render();
+            }
+        }
+
+        canvas.addEventListener('pointerup', handlePointerEnd);
+        canvas.addEventListener('pointercancel', handlePointerEnd);
+
+        // Desktop Double-Click to edit text or sticky note
+        canvas.addEventListener('dblclick', (e) => {
+            const pos = toWorld(e.clientX, e.clientY);
+            const hitText = [...currentSlide().objects].reverse().find(o => (o.type === 'text' || o.type === 'sticky') && hitTestObject(o, pos.x, pos.y));
+            if (hitText) {
+                state.selectedIds = [];
+                syncInspectorPanel();
+                const editX = hitText.type === 'sticky' ? Math.min(hitText.x1, hitText.x2) + 12 : hitText.x;
+                const editY = hitText.type === 'sticky' ? Math.min(hitText.y1, hitText.y2) + 12 : hitText.y;
+                openTextEditor(editX, editY, hitText);
+            }
+        });
+
+        function eraseAt(x, y) {
+            const before = currentSlide().objects.length;
+            currentSlide().objects = currentSlide().objects.filter(o => o.locked || !hitTestObject(o, x, y));
+            if (currentSlide().objects.length !== before) {
+                saveHistory();
+                render();
+            }
+        }
+
+        function applyGroupResize(pos) {
+            const initB = state.initialGroupBounds;
+            let newX = initB.x, newY = initB.y, newW = initB.w, newH = initB.h;
+
+            if (state.dragMode === 'resize-br') {
+                newW = Math.max(20, pos.x - initB.x);
+                newH = Math.max(20, pos.y - initB.y);
+            } else if (state.dragMode === 'resize-tr') {
+                newW = Math.max(20, pos.x - initB.x);
+                newH = Math.max(20, (initB.y + initB.h) - pos.y);
+                newY = (initB.y + initB.h) - newH;
+            } else if (state.dragMode === 'resize-bl') {
+                newW = Math.max(20, (initB.x + initB.w) - pos.x);
+                newX = (initB.x + initB.w) - newW;
+                newH = Math.max(20, pos.y - initB.y);
+            } else if (state.dragMode === 'resize-tl') {
+                newW = Math.max(20, (initB.x + initB.w) - pos.x);
+                newX = (initB.x + initB.w) - newW;
+                newH = Math.max(20, (initB.y + initB.h) - pos.y);
+                newY = (initB.y + initB.h) - newH;
+            }
+
+            const scaleX = newW / Math.max(16, initB.w);
+            const scaleY = newH / Math.max(16, initB.h);
+
+            state.initialSnapshots.forEach(snap => {
+                const live = currentSlide().objects.find(o => o.id === snap.id);
+                if (!live) return;
+
+                if (live.type === 'text') {
+                    live.fontSize = Math.max(12, Math.min(180, snap.fontSize * scaleY));
+                    live.x = newX + (snap.x - initB.x) * scaleX;
+                    live.y = newY + (snap.y - initB.y) * scaleY;
+                    recalculateTextBounds(live);
+                } else if (live.type === 'pen' || live.type === 'highlighter') {
+                    live.points = snap.points.map(pt => ({
+                        x: newX + (pt.x - initB.x) * scaleX,
+                        y: newY + (pt.y - initB.y) * scaleY
+                    }));
+                } else {
+                    live.x1 = newX + (snap.x1 - initB.x) * scaleX;
+                    live.y1 = newY + (snap.y1 - initB.y) * scaleY;
+                    live.x2 = newX + (snap.x2 - initB.x) * scaleX;
+                    live.y2 = newY + (snap.y2 - initB.y) * scaleY;
+                }
+            });
+        }
+
+        // ==========================================
+        // RENDERING ENGINE
+        // ==========================================
+        function drawBackground() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            ctx.fillStyle = state.boardTheme === 'dark' ? '#1e293b' : (state.boardTheme === 'ruled' ? '#fffdf7' : '#ffffff');
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            ctx.translate(state.panX, state.panY);
+            ctx.scale(state.zoom, state.zoom);
+
+            const startW = toWorld(0, 0);
+            const endW = toWorld(w, h);
+
+            if (state.boardTheme === 'ruled') {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                const spacing = 38;
+                const firstY = Math.floor(startW.y / spacing) * spacing;
+                for (let y = firstY; y < endW.y; y += spacing) {
+                    ctx.beginPath();
+                    ctx.moveTo(startW.x, y);
+                    ctx.lineTo(endW.x, y);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = '#fca5a5';
+                ctx.beginPath();
+                ctx.moveTo(64, startW.y);
+                ctx.lineTo(64, endW.y);
+                ctx.stroke();
+            } else if (state.boardTheme === 'grid') {
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                const step = 32;
+                const firstX = Math.floor(startW.x / step) * step;
+                const firstY = Math.floor(startW.y / step) * step;
+                for (let x = firstX; x < endW.x; x += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, startW.y);
+                    ctx.lineTo(x, endW.y);
+                    ctx.stroke();
+                }
+                for (let y = firstY; y < endW.y; y += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(startW.x, y);
+                    ctx.lineTo(endW.x, y);
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawObject(obj) {
+            if (state.editingTextId === obj.id && obj.type === 'text') return;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (obj.dashStyle === 'dashed') ctx.setLineDash([10, 7]);
+            else if (obj.dashStyle === 'dotted') ctx.setLineDash([3, 6]);
+
+            if (obj.type === 'pen' || obj.type === 'highlighter') {
+                if (!obj.points || !obj.points.length) { ctx.restore(); return; }
+                ctx.globalAlpha = obj.type === 'highlighter' ? 0.35 : 1;
+                ctx.strokeStyle = obj.color;
+                ctx.lineWidth = obj.strokeWidth;
+                ctx.beginPath();
+                ctx.moveTo(obj.points[0].x, obj.points[0].y);
+                for (let i = 1; i < obj.points.length; i++) {
+                    const mx = (obj.points[i - 1].x + obj.points[i].x) / 2;
+                    const my = (obj.points[i - 1].y + obj.points[i].y) / 2;
+                    ctx.quadraticCurveTo(obj.points[i - 1].x, obj.points[i - 1].y, mx, my);
+                }
+                const last = obj.points[obj.points.length - 1];
+                ctx.lineTo(last.x, last.y);
+                ctx.stroke();
+            } else if (obj.type === 'text') {
+                renderRichText(obj.text, obj.x + 6, obj.y + 4, obj);
+            } else {
+                const minX = Math.min(obj.x1, obj.x2);
+                const minY = Math.min(obj.y1, obj.y2);
+                const w = Math.abs(obj.x2 - obj.x1);
+                const h = Math.abs(obj.y2 - obj.y1);
+
+                ctx.strokeStyle = obj.color;
+                ctx.lineWidth = obj.strokeWidth || 3;
+                ctx.fillStyle = obj.fill || 'transparent';
+
+                ctx.beginPath();
+                if (obj.type === 'rect' || obj.type === 'round-rect' || obj.type === 'sticky') {
+                    if (obj.type === 'sticky') {
+                        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+                        ctx.shadowBlur = 12;
+                        ctx.shadowOffsetY = 4;
+                    }
+                    const rad = obj.type === 'round-rect' ? 18 : (obj.type === 'sticky' ? 10 : 3);
+                    ctx.roundRect(minX, minY, w, h, rad);
+                    if (obj.fill && obj.fill !== 'transparent') ctx.fill();
+                    ctx.shadowColor = 'transparent';
+                    if (obj.type !== 'sticky') ctx.stroke();
+                    if (obj.type === 'sticky' && state.editingTextId !== obj.id && obj.text) {
+                        renderRichText(obj.text, minX + 12, minY + 12, obj);
+                    }
+                } else if (obj.type === 'circle') {
+                    ctx.ellipse(minX + w / 2, minY + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+                    if (obj.fill && obj.fill !== 'transparent') ctx.fill();
+                    ctx.stroke();
+                } else if (obj.type === 'triangle') {
+                    ctx.moveTo(minX + w / 2, minY);
+                    ctx.lineTo(minX + w, minY + h);
+                    ctx.lineTo(minX, minY + h);
+                    ctx.closePath();
+                    if (obj.fill && obj.fill !== 'transparent') ctx.fill();
+                    ctx.stroke();
+                } else if (obj.type === 'diamond') {
+                    ctx.moveTo(minX + w / 2, minY);
+                    ctx.lineTo(minX + w, minY + h / 2);
+                    ctx.lineTo(minX + w / 2, minY + h);
+                    ctx.lineTo(minX, minY + h / 2);
+                    ctx.closePath();
+                    if (obj.fill && obj.fill !== 'transparent') ctx.fill();
+                    ctx.stroke();
+                } else if (obj.type === 'star') {
+                    drawStar(ctx, minX + w / 2, minY + h / 2, 5, Math.min(w, h) / 2, Math.min(w, h) / 4.5);
+                    if (obj.fill && obj.fill !== 'transparent') ctx.fill();
+                    ctx.stroke();
+                } else if (obj.type === 'line') {
+                    ctx.moveTo(obj.x1, obj.y1);
+                    ctx.lineTo(obj.x2, obj.y2);
+                    ctx.stroke();
+                } else if (obj.type === 'arrow' || obj.type === 'double-arrow') {
+                    drawArrow(ctx, obj.x1, obj.y1, obj.x2, obj.y2, obj.strokeWidth, obj.type === 'double-arrow');
+                }
+            }
+            ctx.restore();
+        }
+
+        function renderRichText(text, x, y, obj) {
+            const family = obj.fontFamily || 'Inter';
+            const size = obj.fontSize || 28;
+            ctx.font = `${obj.italic ? 'italic ' : ''}${obj.bold ? 'bold ' : ''}${size}px '${family}', sans-serif`;
+            ctx.fillStyle = obj.color;
+            ctx.textBaseline = 'top';
+            const lines = (text || '').split('\n');
+            lines.forEach((line, idx) => {
+                const lineY = y + idx * (size * 1.3);
+                ctx.fillText(line, x, lineY);
+                if (obj.underline && line.length > 0) {
+                    const textW = ctx.measureText(line).width;
+                    ctx.beginPath();
+                    ctx.strokeStyle = obj.color;
+                    ctx.lineWidth = Math.max(1.5, size * 0.06);
+                    ctx.moveTo(x, lineY + size * 1.08);
+                    ctx.lineTo(x + textW, lineY + size * 1.08);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        function drawStar(ctx, cx, cy, spikes, outerR, innerR) {
+            let rot = Math.PI / 2 * 3;
+            const step = Math.PI / spikes;
+            ctx.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            ctx.closePath();
+        }
+
+        function drawArrow(ctx, x1, y1, x2, y2, width, doubleHeaded) {
+            const headLen = Math.max(14, width * 3.5);
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+
+            if (doubleHeaded) {
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x1 + headLen * Math.cos(angle - Math.PI / 6), y1 + headLen * Math.sin(angle - Math.PI / 6));
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x1 + headLen * Math.cos(angle + Math.PI / 6), y1 + headLen * Math.sin(angle + Math.PI / 6));
+                ctx.stroke();
+            }
+        }
+
+        function render() {
+            drawBackground();
+
+            ctx.save();
+            ctx.translate(state.panX, state.panY);
+            ctx.scale(state.zoom, state.zoom);
+
+            currentSlide().objects.forEach(o => drawObject(o));
+            if (state.activeObject) drawObject(state.activeObject);
+
+            // Canva-style Magenta Dotted Alignment Guides
+            if (state.snapGuides.length > 0) {
+                ctx.save();
+                ctx.strokeStyle = '#ec4899';
+                ctx.lineWidth = 1.2 / state.zoom;
+                ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
+                const topLeft = toWorld(0, 0);
+                const botRight = toWorld(window.innerWidth, window.innerHeight);
+
+                state.snapGuides.forEach(g => {
+                    ctx.beginPath();
+                    if (g.type === 'v') {
+                        ctx.moveTo(g.pos, topLeft.y);
+                        ctx.lineTo(g.pos, botRight.y);
+                    } else {
+                        ctx.moveTo(topLeft.x, g.pos);
+                        ctx.lineTo(botRight.x, g.pos);
+                    }
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            // Selection Bounding Box & 4 Corner Handles
+            const selected = getSelectedObjects();
+            if (selected.length > 0) {
+                const gb = getGroupBounds(selected);
+                const locked = selected.some(o => o.locked);
+                ctx.save();
+                ctx.strokeStyle = locked ? '#f59e0b' : '#2563eb';
+                ctx.lineWidth = 1.5 / state.zoom;
+                ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
+                ctx.strokeRect(gb.x, gb.y, gb.w, gb.h);
+                ctx.setLineDash([]);
+
+                if (!locked) {
+                    const r = 6.5 / state.zoom;
+                    [
+                        { x: gb.x, y: gb.y },
+                        { x: gb.x + gb.w, y: gb.y },
+                        { x: gb.x, y: gb.y + gb.h },
+                        { x: gb.x + gb.w, y: gb.y + gb.h }
+                    ].forEach(c => {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.strokeStyle = '#2563eb';
+                        ctx.lineWidth = 2 / state.zoom;
+                        ctx.beginPath();
+                        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                    });
+                }
+                ctx.restore();
+            }
+
+            // Drag-to-Select Marquee Rectangle
+            if (state.marqueeBox) {
+                const mx = Math.min(state.marqueeBox.x1, state.marqueeBox.x2);
+                const my = Math.min(state.marqueeBox.y1, state.marqueeBox.y2);
+                const mw = Math.abs(state.marqueeBox.x2 - state.marqueeBox.x1);
+                const mh = Math.abs(state.marqueeBox.y2 - state.marqueeBox.y1);
+                ctx.save();
+                ctx.fillStyle = 'rgba(37, 99, 235, 0.1)';
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 1.2 / state.zoom;
+                ctx.fillRect(mx, my, mw, mh);
+                ctx.strokeRect(mx, my, mw, mh);
+                ctx.restore();
+            }
+
+            // Laser Pointer Fading Trail
+            if (state.laserTrail.length > 0) {
+                const now = performance.now();
+                const lifetime = 1300;
+                state.laserTrail = state.laserTrail.filter(p => now - p.time < lifetime);
+                if (state.laserTrail.length > 1) {
+                    ctx.save();
+                    ctx.lineCap = 'round';
+                    for (let i = 1; i < state.laserTrail.length; i++) {
+                        const p1 = state.laserTrail[i - 1];
+                        const p2 = state.laserTrail[i];
+                        const age = (now - p2.time) / lifetime;
+                        const alpha = Math.max(0, 1 - age);
+                        ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+                        ctx.shadowColor = '#ef4444';
+                        ctx.shadowBlur = 12;
+                        ctx.lineWidth = Math.max(2, (1 - age) * 8) / state.zoom;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                    const tip = state.laserTrail[state.laserTrail.length - 1];
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(tip.x, tip.y, 4.5 / state.zoom, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+
+            // Spotlight Focus Curtain Overlay
+            if (state.spotlightPos) {
+                const sp = toScreen(state.spotlightPos.x, state.spotlightPos.y);
+                ctx.save();
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                ctx.beginPath();
+                ctx.rect(0, 0, window.innerWidth, window.innerHeight);
+                ctx.arc(sp.x, sp.y, 125, 0, Math.PI * 2, true);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function animationLoop() {
+            if (state.laserTrail.length > 0) render();
+            requestAnimationFrame(animationLoop);
+        }
+
+        // ==========================================
+        // SLIDES, UNDO/REDO, EXPORT & JSON PROJECT SAVE
+        // ==========================================
+        function saveHistory() {
+            const slide = currentSlide();
+            const snap = JSON.parse(JSON.stringify(slide.objects));
+            slide.history = slide.history.slice(0, slide.historyIndex + 1);
+            slide.history.push(snap);
+            if (slide.history.length > 40) slide.history.shift();
+            slide.historyIndex = slide.history.length - 1;
+            updateSlideUI();
+        }
+
+        function undo() {
+            commitTextEditor();
+            const slide = currentSlide();
+            if (slide.historyIndex > 0) {
+                slide.historyIndex--;
+                slide.objects = JSON.parse(JSON.stringify(slide.history[slide.historyIndex]));
+                state.selectedIds = [];
+                syncInspectorPanel();
+                updateSlideUI();
+                render();
+            }
+        }
+
+        function redo() {
+            commitTextEditor();
+            const slide = currentSlide();
+            if (slide.historyIndex < slide.history.length - 1) {
+                slide.historyIndex++;
+                slide.objects = JSON.parse(JSON.stringify(slide.history[slide.historyIndex]));
+                state.selectedIds = [];
+                syncInspectorPanel();
+                updateSlideUI();
+                render();
+            }
+        }
+
+        function updateSlideUI() {
+            const slide = currentSlide();
+            document.getElementById('btn-undo').disabled = slide.historyIndex <= 0;
+            document.getElementById('btn-redo').disabled = slide.historyIndex >= slide.history.length - 1;
+
+            const label = `${state.currentSlideIndex + 1} / ${state.slides.length}`;
+            const mobLabel = `${state.currentSlideIndex + 1}/${state.slides.length}`;
+            document.getElementById('slide-indicator').textContent = label;
+            document.getElementById('mob-slide-indicator').textContent = mobLabel;
+
+            const isFirst = state.currentSlideIndex === 0;
+            const isLast = state.currentSlideIndex === state.slides.length - 1;
+            document.getElementById('btn-prev-slide').disabled = isFirst;
+            document.getElementById('btn-next-slide').disabled = isLast;
+            document.getElementById('mob-prev-slide').disabled = isFirst;
+            document.getElementById('mob-next-slide').disabled = isLast;
+        }
+
+        function addNewSlide() {
+            commitTextEditor();
+            state.slides.push({ objects: [], history: [[]], historyIndex: 0 });
+            state.currentSlideIndex = state.slides.length - 1;
+            state.selectedIds = [];
+            syncInspectorPanel();
+            updateSlideUI();
+            render();
+            showToast(`Slide ${state.slides.length} Created`);
+        }
+
+        function prevSlide() {
+            commitTextEditor();
+            if (state.currentSlideIndex > 0) {
+                state.currentSlideIndex--;
+                state.selectedIds = [];
+                syncInspectorPanel();
+                updateSlideUI();
+                render();
+            }
+        }
+
+        function nextSlide() {
+            commitTextEditor();
+            if (state.currentSlideIndex < state.slides.length - 1) {
+                state.currentSlideIndex++;
+                state.selectedIds = [];
+                syncInspectorPanel();
+                updateSlideUI();
+                render();
+            }
+        }
+
+        function requestClearBoard() {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function confirmClearBoard() {
+            closeConfirmModal();
+            currentSlide().objects = currentSlide().objects.filter(o => o.locked);
+            state.selectedIds = [];
+            syncInspectorPanel();
+            saveHistory();
+            render();
+            showToast('Slide Cleared');
+        }
+
+        function exportBoardPNG() {
+            commitTextEditor();
+            const prev = [...state.selectedIds];
+            state.selectedIds = [];
+            render();
+            const a = document.createElement('a');
+            a.download = `TeachBoard-Slide-${state.currentSlideIndex + 1}.png`;
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+            state.selectedIds = prev;
+            render();
+            showToast('Slide Downloaded as PNG');
+        }
+
+        function saveProjectJSON() {
+            commitTextEditor();
+            const payload = JSON.stringify({ version: 1, boardTheme: state.boardTheme, slides: state.slides });
+            const blob = new Blob([payload], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `TeachBoard-Lecture-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Project File Saved');
+        }
+
+        function loadProjectJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data && Array.isArray(data.slides) && data.slides.length > 0) {
+                        state.slides = data.slides;
+                        state.currentSlideIndex = 0;
+                        state.selectedIds = [];
+                        if (data.boardTheme) setBoardTheme(data.boardTheme);
+                        syncInspectorPanel();
+                        updateSlideUI();
+                        render();
+                        showToast('Project Loaded Successfully');
+                    }
+                } catch (err) {
+                    showToast('Invalid Project File');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // KEYBOARD SHORTCUTS ENGINE
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (!textEditor.classList.contains('hidden')) return;
+
+            if (e.code === 'Space' && !state.isSpacePressed) {
+                state.isSpacePressed = true;
+                canvas.style.cursor = 'grab';
+                return;
+            }
+
+            if (e.key === 'Escape') {
+                closeHelpModal();
+                closeConfirmModal();
+                closeShapesPopover();
+                deselectAll();
+                return;
+            }
+
+            const ctrl = e.ctrlKey || e.metaKey;
+            const key = e.key.toLowerCase();
+
+            if (ctrl && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+            if (ctrl && key === 'y') { e.preventDefault(); redo(); return; }
+            if (ctrl && key === 'd') { e.preventDefault(); duplicateSelected(); return; }
+            if (ctrl && key === 'a') {
+                e.preventDefault();
+                selectTool('select');
+                state.selectedIds = currentSlide().objects.map(o => o.id);
+                syncInspectorPanel();
+                render();
+                return;
+            }
+            if (ctrl && key === 'b') { e.preventDefault(); toggleSelectedFormat('bold'); return; }
+            if (ctrl && key === 'i') { e.preventDefault(); toggleSelectedFormat('italic'); return; }
+            if (ctrl && key === 'u') { e.preventDefault(); toggleSelectedFormat('underline'); return; }
+
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (state.selectedIds.length > 0) { e.preventDefault(); deleteSelected(); }
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && state.selectedIds.length > 0) {
+                e.preventDefault();
+                const step = e.shiftKey ? 10 : 2;
+                const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
+                const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
+                getSelectedObjects().filter(o => !o.locked).forEach(o => moveObjectBy(o, dx, dy));
+                saveHistory();
+                render();
+                return;
+            }
+
+            if (!ctrl) {
+                if (key === 'v') selectTool('select');
+                else if (key === 'p') selectTool('pen');
+                else if (key === 'h') selectTool('highlighter');
+                else if (key === 't') selectTool('text');
+                else if (key === 'r') pickShape('rect', 'ph-square');
+                else if (key === 'c') pickShape('circle', 'ph-circle');
+                else if (key === 'a') pickShape('arrow', 'ph-arrow-up-right');
+                else if (key === 'l') selectTool('laser');
+                else if (key === 's') selectTool('spotlight');
+                else if (key === 'e') selectTool('eraser');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                state.isSpacePressed = false;
+                state.isPanning = false;
+                canvas.style.cursor = state.currentTool === 'select' ? 'default' : 'crosshair';
+            }
+        });
+
+        window.onload = function () {
+            resizeCanvas();
+            updateSlideUI();
+            syncInspectorPanel();
+            animationLoop();
+        };
+    </script>
+</body>
+</html>
