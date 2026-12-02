@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>TeachBoard Pro - Desktop & Android Interactive Whiteboard</title>
+    <title>TeachBoard Pro - Infinite Canvas Whiteboard</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Phosphor Icons -->
@@ -20,7 +20,7 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Custom subtle scrollbars */
+        /* Subtle scrollbars */
         .custom-scroll::-webkit-scrollbar {
             width: 4px;
             height: 4px;
@@ -39,20 +39,20 @@
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
             border: 1px solid rgba(226, 232, 240, 0.95);
-            box-shadow: 0 10px 28px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 10px 28px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
         }
 
-        /* Finger & Mouse friendly toolbar buttons */
+        /* Touch & Mouse friendly toolbar buttons */
         .tool-btn {
             transition: all 0.14s cubic-bezier(0.4, 0, 0.2, 1);
-            min-width: 42px;
-            min-height: 42px;
+            min-width: 40px;
+            min-height: 40px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
         }
         .tool-btn:active {
-            transform: scale(0.94);
+            transform: scale(0.93);
         }
         .tool-btn.active {
             background-color: #2563eb;
@@ -74,7 +74,7 @@
         /* Seamless In-Place Live Text Input Overlay */
         #live-text-editor {
             position: absolute;
-            background: transparent;
+            background: rgba(255, 255, 255, 0.12);
             border: 1.5px dashed #2563eb;
             border-radius: 6px;
             outline: none;
@@ -84,22 +84,24 @@
             padding: 4px 6px;
             z-index: 45;
             min-width: 90px;
-            min-height: 38px;
+            min-height: 36px;
             white-space: pre;
             transform-origin: top left;
         }
 
-        /* Mobile Bottom Sheet transition */
+        /* Mobile Bottom Sheet Drawer: High z-index (z-50) above toolbar, never collides with top Undo/Redo */
         @media (max-width: 767px) {
             #smart-inspector {
-                transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+                transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
             }
             #smart-inspector.mobile-closed {
-                transform: translateY(115%);
+                transform: translateY(120%);
+                opacity: 0;
                 pointer-events: none;
             }
             #smart-inspector.mobile-open {
                 transform: translateY(0);
+                opacity: 1;
                 pointer-events: auto;
             }
         }
@@ -107,100 +109,103 @@
 </head>
 <body class="bg-white text-slate-800 relative w-screen h-screen overflow-hidden">
 
-    <!-- Main Interactive Whiteboard Canvas -->
+    <!-- Main Infinite Whiteboard Canvas -->
     <canvas id="board-canvas" class="block w-full h-full cursor-crosshair"></canvas>
 
     <!-- Seamless In-Place Live Text Input Overlay -->
     <textarea id="live-text-editor" class="hidden" placeholder="Type text..." rows="1"></textarea>
 
     <!-- =====================================================================
-         TOP-LEFT CORNER: SHORTCUTS & FEATURES BUTTON + MOBILE STYLE TOGGLE
+         UNIFIED RESPONSIVE TOP HEADER BAR (No Overlapping on Android!)
+         Left: Shortcuts & Mobile Style Trigger | Right: Undo/Redo, Slides, Zen
     ====================================================================== -->
-    <div id="top-left-header" class="fixed top-2.5 left-2.5 sm:top-3 sm:left-3 z-30 flex items-center gap-1.5 sm:gap-2 transition-opacity duration-200">
-        <button onclick="openHelpModal()" class="glass-panel px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 text-slate-800 hover:bg-blue-50 hover:border-blue-300 transition-all group shadow-md" title="View All Shortcuts & Features">
-            <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">?</span>
-            <span class="text-[11px] sm:text-xs font-bold tracking-tight text-slate-800 hidden xs:inline sm:inline">Shortcuts & Features</span>
-            <span class="text-[11px] font-bold tracking-tight text-slate-800 sm:hidden">Help</span>
-        </button>
-
-        <!-- Mobile-Only Quick Style / Board Settings Drawer Button -->
-        <button onclick="toggleMobileInspector()" id="mobile-inspector-trigger" class="md:hidden glass-panel px-3 py-2 rounded-2xl flex items-center gap-1.5 text-blue-700 bg-blue-50/90 border-blue-200 font-bold text-xs shadow-md">
-            <i class="ph ph-sliders-horizontal text-base"></i>
-            <span id="mobile-trigger-label">Style / Board</span>
-        </button>
-    </div>
-
-    <!-- =====================================================================
-         TOP-RIGHT BAR: UNDO / REDO / SLIDES (MOBILE) / CLEAR / CLEAN SCREEN-SHARE
-    ====================================================================== -->
-    <div class="fixed top-2.5 right-2.5 sm:top-3 sm:right-3 z-30 flex items-center gap-1.5">
-        <div id="top-right-actions" class="flex items-center gap-0.5 sm:gap-1 glass-panel px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-2xl transition-opacity duration-200">
-            <button onclick="undo()" id="btn-undo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35" title="Undo (Ctrl+Z)">
-                <i class="ph ph-arrow-u-up-left text-lg"></i>
-            </button>
-            <button onclick="redo()" id="btn-redo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35" title="Redo (Ctrl+Y)">
-                <i class="ph ph-arrow-u-up-right text-lg"></i>
+    <header id="top-header-bar" class="fixed top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 z-30 flex items-center justify-between gap-1.5 pointer-events-none transition-opacity duration-200">
+        
+        <!-- Top-Left Group -->
+        <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+            <button onclick="openHelpModal()" class="glass-panel px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-slate-800 hover:bg-blue-50 hover:border-blue-300 transition-all shadow-md" title="View All Shortcuts & Features">
+                <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">?</span>
+                <span class="text-xs font-bold tracking-tight text-slate-800 hidden sm:inline">Shortcuts & Features</span>
+                <span class="text-[11px] font-bold tracking-tight text-slate-800 sm:hidden">Help</span>
             </button>
 
-            <!-- Compact Slide Controls on Mobile Top Bar -->
-            <div class="flex md:hidden items-center gap-0.5 border-l border-slate-200 pl-1 ml-0.5">
-                <button onclick="prevSlide()" id="mob-prev-slide" class="p-1.5 rounded-lg text-slate-700 disabled:opacity-30">
-                    <i class="ph ph-caret-left text-sm font-bold"></i>
+            <!-- Android / Mobile Style & Board Drawer Trigger -->
+            <button onclick="toggleMobileInspector()" id="mobile-inspector-trigger" class="md:hidden glass-panel px-2.5 py-2 rounded-2xl flex items-center gap-1 text-blue-700 bg-blue-50/95 border-blue-200 font-bold text-[11px] shadow-md">
+                <i class="ph ph-sliders-horizontal text-sm"></i>
+                <span id="mobile-trigger-label">Style</span>
+            </button>
+        </div>
+
+        <!-- Top-Right Group: Undo / Redo / Slides (Mobile) / Clear / Zen -->
+        <div class="flex items-center gap-1.5 pointer-events-auto min-w-0">
+            <div id="top-right-actions" class="flex items-center gap-0.5 sm:gap-1 glass-panel px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-2xl overflow-x-auto custom-scroll">
+                <button onclick="undo()" id="btn-undo" class="p-1.5 sm:p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35 shrink-0" title="Undo (Ctrl+Z)">
+                    <i class="ph ph-arrow-u-up-left text-base sm:text-lg"></i>
                 </button>
-                <span id="mob-slide-indicator" class="text-[11px] font-bold text-slate-700 px-0.5">1/1</span>
-                <button onclick="nextSlide()" id="mob-next-slide" class="p-1.5 rounded-lg text-slate-700 disabled:opacity-30">
-                    <i class="ph ph-caret-right text-sm font-bold"></i>
+                <button onclick="redo()" id="btn-redo" class="p-1.5 sm:p-2 rounded-xl hover:bg-slate-100 text-slate-700 disabled:opacity-35 shrink-0" title="Redo (Ctrl+Y)">
+                    <i class="ph ph-arrow-u-up-right text-base sm:text-lg"></i>
                 </button>
-                <button onclick="addNewSlide()" class="p-1.5 rounded-lg bg-blue-50 text-blue-600 font-bold" title="New Page">
-                    <i class="ph ph-plus text-sm"></i>
+
+                <!-- Mobile Slide Switcher inside Top Bar -->
+                <div class="flex md:hidden items-center gap-0.5 border-l border-slate-200 pl-1 ml-0.5 shrink-0">
+                    <button onclick="prevSlide()" id="mob-prev-slide" class="p-1 rounded-lg text-slate-700 disabled:opacity-30">
+                        <i class="ph ph-caret-left text-xs font-bold"></i>
+                    </button>
+                    <span id="mob-slide-indicator" class="text-[10px] font-bold text-slate-700 px-0.5">1/1</span>
+                    <button onclick="nextSlide()" id="mob-next-slide" class="p-1 rounded-lg text-slate-700 disabled:opacity-30">
+                        <i class="ph ph-caret-right text-xs font-bold"></i>
+                    </button>
+                    <button onclick="addNewSlide()" class="p-1 rounded-lg bg-blue-50 text-blue-600 font-bold" title="New Infinite Page">
+                        <i class="ph ph-plus text-xs"></i>
+                    </button>
+                </div>
+
+                <div class="hidden sm:block h-5 w-[1px] bg-slate-200 mx-0.5 shrink-0"></div>
+                <button onclick="toggleFullscreen()" class="hidden sm:inline-flex p-2 rounded-xl hover:bg-slate-100 text-slate-700 shrink-0" title="Toggle Fullscreen">
+                    <i id="fullscreen-icon" class="ph ph-corners-out text-lg"></i>
+                </button>
+                <button onclick="requestClearBoard()" class="p-1.5 sm:p-2 rounded-xl hover:bg-red-50 text-red-600 shrink-0" title="Clear Current Slide">
+                    <i class="ph ph-trash text-base sm:text-lg"></i>
                 </button>
             </div>
 
-            <div class="hidden sm:block h-5 w-[1px] bg-slate-200 mx-0.5"></div>
-            <button onclick="toggleFullscreen()" class="hidden sm:inline-flex p-2 rounded-xl hover:bg-slate-100 text-slate-700" title="Toggle Fullscreen">
-                <i id="fullscreen-icon" class="ph ph-corners-out text-lg"></i>
-            </button>
-            <button onclick="requestClearBoard()" class="p-2 rounded-xl hover:bg-red-50 text-red-600" title="Clear Current Slide">
-                <i class="ph ph-trash text-lg"></i>
+            <!-- Clean Screen-Share (Hide Toolbars) Button -->
+            <button onclick="toggleZenMode()" id="btn-zen" class="glass-panel p-2 sm:p-2.5 rounded-2xl hover:bg-slate-100 text-slate-700 shadow-md shrink-0" title="Hide/Show Toolbars for Screen-Share">
+                <i id="zen-icon" class="ph ph-eye-slash text-base sm:text-lg"></i>
             </button>
         </div>
-
-        <!-- Clean Screen-Share (Hide Toolbars) Button -->
-        <button onclick="toggleZenMode()" id="btn-zen" class="glass-panel p-2.5 rounded-2xl hover:bg-slate-100 text-slate-700 shadow-md" title="Hide/Show Toolbars for Clean Screen-Share">
-            <i id="zen-icon" class="ph ph-eye-slash text-lg"></i>
-        </button>
-    </div>
+    </header>
 
     <!-- =====================================================================
          ADAPTIVE SMART INSPECTOR PANEL
-         - Desktop (>=768px): Fixed Left Sidebar (260px)
-         - Android/Mobile (<768px): Collapsible Bottom Sheet Drawer above Toolbar
+         - Desktop (>=768px): Fixed Left Sidebar (top-16 to bottom-16)
+         - Android (<768px): Slide-Up Bottom Sheet (z-50) above Bottom Toolbar
     ====================================================================== -->
-    <aside id="smart-inspector" class="mobile-closed md:translate-y-0 fixed left-2 right-2 bottom-20 max-h-[56vh] md:max-h-none md:top-16 md:left-3 md:right-auto md:bottom-20 md:w-64 z-30 glass-panel rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto custom-scroll">
+    <aside id="smart-inspector" class="mobile-closed md:translate-y-0 fixed left-2 right-2 bottom-[68px] max-h-[55vh] md:max-h-none md:top-16 md:left-3 md:right-auto md:bottom-16 md:w-64 z-50 md:z-30 glass-panel rounded-2xl p-3.5 flex flex-col gap-3.5 overflow-y-auto custom-scroll shadow-2xl">
         
-        <!-- Mobile Sheet Close Handle Bar -->
-        <div class="flex md:hidden items-center justify-between border-b border-slate-200 pb-2 -mt-1">
-            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+        <!-- Mobile Drawer Header with Prominent Done/Hide Button -->
+        <div class="flex md:hidden items-center justify-between border-b border-slate-200 pb-2 -mt-0.5 sticky top-0 bg-white/95 backdrop-blur-xs z-10">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <i class="ph ph-sliders text-blue-600 text-base"></i> Inspector & Settings
             </span>
-            <button onclick="closeMobileInspector()" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1">
-                Hide <i class="ph ph-caret-down"></i>
+            <button onclick="closeMobileInspector()" class="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1 shadow-xs">
+                Close <i class="ph ph-caret-down"></i>
             </button>
         </div>
 
-        <!-- MODE A: BOARD & WORKSPACE SETTINGS (When nothing is selected) -->
-        <div id="inspector-board-mode" class="flex flex-col gap-4">
+        <!-- MODE A: BOARD & INFINITE VIEWPORT SETTINGS (When nothing is selected) -->
+        <div id="inspector-board-mode" class="flex flex-col gap-3.5">
             <div class="hidden md:flex items-center justify-between border-b border-slate-200 pb-2">
                 <div class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Board Settings</h2>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Infinite Board</h2>
                 </div>
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">TeachBoard Pro</span>
             </div>
 
-            <!-- Page Background Selector -->
+            <!-- Infinite Canvas Background Selector -->
             <div>
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Page Background</label>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Canvas Background</label>
                 <div class="grid grid-cols-2 gap-1.5">
                     <button onclick="setBoardTheme('white')" id="bg-btn-white" class="bg-theme-btn p-2 rounded-xl border-2 border-blue-600 bg-white text-slate-800 text-xs font-semibold flex items-center gap-1.5 shadow-2xs">
                         <span class="w-3.5 h-3.5 rounded-full border border-slate-300 bg-white shrink-0"></span> White
@@ -219,7 +224,7 @@
 
             <!-- Active Drawing Color -->
             <div>
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Active Color</label>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Active Color</label>
                 <div class="flex flex-wrap items-center gap-2" id="default-color-swatches">
                     <button onclick="setPrimaryColor('#0f172a')" data-color="#0f172a" class="color-dot w-7 h-7 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-blue-500" title="Black"></button>
                     <button onclick="setPrimaryColor('#ef4444')" data-color="#ef4444" class="color-dot w-7 h-7 rounded-full bg-red-500" title="Red"></button>
@@ -234,9 +239,9 @@
                 </div>
             </div>
 
-            <!-- Default Fill Color (for Shapes) -->
+            <!-- Default Shape Fill Color -->
             <div>
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Default Shape Fill</label>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Default Shape Fill</label>
                 <div class="flex flex-wrap items-center gap-2">
                     <button onclick="setFillColor('transparent')" data-fill="transparent" class="fill-dot w-7 h-7 rounded-full swatch-transparent border border-slate-400 ring-2 ring-offset-1 ring-blue-500" title="No Fill"></button>
                     <button onclick="setFillColor('rgba(239, 68, 68, 0.22)')" data-fill="rgba(239, 68, 68, 0.22)" class="fill-dot w-7 h-7 rounded-full bg-red-500/30 border border-red-400" title="Soft Red"></button>
@@ -260,24 +265,25 @@
                 <input type="range" id="default-stroke-slider" min="2" max="24" value="4" oninput="setStrokeWidth(this.value)" class="w-full accent-blue-600 cursor-pointer h-2">
             </div>
 
-            <!-- Zoom Controls -->
-            <div class="border-t border-slate-200 pt-3">
+            <!-- Infinite Zoom & Navigation Controls (10% to 400%) -->
+            <div class="border-t border-slate-200 pt-2.5">
                 <div class="flex justify-between items-center mb-1.5">
-                    <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Canvas Zoom</label>
+                    <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Infinite Zoom (10%–400%)</label>
                     <span id="zoom-val" class="text-xs font-mono font-bold text-blue-600">100%</span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button onclick="changeZoom(-0.15)" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">-</button>
-                    <button onclick="resetZoom()" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">100%</button>
-                    <button onclick="changeZoom(0.15)" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">+</button>
+                <div class="grid grid-cols-4 gap-1">
+                    <button onclick="zoomByFactor(0.8)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs" title="Zoom Out">-</button>
+                    <button onclick="resetZoom()" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs" title="Reset to 100% at Origin">100%</button>
+                    <button onclick="zoomByFactor(1.25)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs" title="Zoom In">+</button>
+                    <button onclick="fitToContent()" class="py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]" title="Fit All Content in View">Fit All</button>
                 </div>
             </div>
 
             <!-- Export & Project Backup -->
-            <div class="border-t border-slate-200 pt-3 flex flex-col gap-1.5">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Save & Backup</label>
-                <button onclick="exportBoardPNG()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs">
-                    <i class="ph ph-image text-base"></i> Download Slide as PNG
+            <div class="border-t border-slate-200 pt-2.5 flex flex-col gap-1.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Export & Backup</label>
+                <button onclick="exportBoardPNG()" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs">
+                    <i class="ph ph-image text-base"></i> Export Board as PNG
                 </button>
                 <div class="grid grid-cols-2 gap-1.5">
                     <button onclick="saveProjectJSON()" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1">
@@ -292,17 +298,17 @@
         </div>
 
         <!-- MODE B: OBJECT PROPERTIES EDITOR (When 1 or more objects are selected) -->
-        <div id="inspector-object-mode" class="hidden flex-col gap-3.5">
+        <div id="inspector-object-mode" class="hidden flex-col gap-3">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span id="selection-count-badge" class="text-xs font-bold text-blue-600">1 Item Selected</span>
-                <button onclick="deselectAll()" class="text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded-lg bg-slate-100">Done</button>
+                <button onclick="deselectAll()" class="text-xs font-bold text-slate-700 hover:text-slate-900 px-2.5 py-1 rounded-lg bg-slate-100">Done</button>
             </div>
 
             <!-- TEXT FORMATTING SECTION (Font Family, Size, B / I / U) -->
-            <div id="obj-text-section" class="flex flex-col gap-2.5 border-b border-slate-200 pb-3">
+            <div id="obj-text-section" class="flex flex-col gap-2 border-b border-slate-200 pb-2.5">
                 <div>
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Font Family</label>
-                    <select id="obj-font-family" onchange="updateSelectedFontFamily(this.value)" class="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-blue-500">
+                    <select id="obj-font-family" onchange="updateSelectedFontFamily(this.value)" class="w-full p-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-blue-500">
                         <option value="Inter">Inter (Clean Sans)</option>
                         <option value="Merriweather">Merriweather (Book Serif)</option>
                         <option value="Caveat">Caveat (Handwriting)</option>
@@ -327,7 +333,7 @@
             </div>
 
             <!-- COLOR EDITING (POST-CREATION) -->
-            <div class="flex flex-col gap-2.5 border-b border-slate-200 pb-3">
+            <div class="flex flex-col gap-2 border-b border-slate-200 pb-2.5">
                 <div>
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Color / Border</label>
                     <div class="flex flex-wrap items-center gap-2">
@@ -381,8 +387,8 @@
             </div>
 
             <!-- CANVA-STYLE ALIGNMENT TOOLS -->
-            <div class="border-b border-slate-200 pb-3">
-                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Align on Board / Group</label>
+            <div class="border-b border-slate-200 pb-2.5">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Align Selection</label>
                 <div class="grid grid-cols-6 gap-1">
                     <button onclick="alignSelected('left')" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-700 flex items-center justify-center" title="Align Left">
                         <i class="ph ph-align-left text-base"></i>
@@ -422,7 +428,7 @@
                         <i class="ph ph-lock-open text-sm"></i> Lock
                     </button>
                 </div>
-                <button onclick="deleteSelected()" class="mt-1 w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center gap-1.5">
+                <button onclick="deleteSelected()" class="mt-1 w-full py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center gap-1.5">
                     <i class="ph ph-trash text-sm"></i> Delete Selected
                 </button>
             </div>
@@ -432,9 +438,9 @@
     <!-- =====================================================================
          GROUPED SHAPES POPUP PICKER (Opens when "Shapes" button is tapped)
     ====================================================================== -->
-    <div id="shapes-popover" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 glass-panel p-3 rounded-2xl w-[92vw] max-w-xs shadow-2xl border border-slate-200">
+    <div id="shapes-popover" class="hidden fixed bottom-[68px] left-1/2 -translate-x-1/2 z-40 glass-panel p-3 rounded-2xl w-[92vw] max-w-xs shadow-2xl border border-slate-200">
         <div class="flex items-center justify-between mb-2 px-1">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Choose Shape or Callout</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Choose Shape or Sticky Note</span>
             <button onclick="closeShapesPopover()" class="text-slate-400 hover:text-slate-700 p-0.5">
                 <i class="ph ph-x text-sm font-bold"></i>
             </button>
@@ -484,13 +490,37 @@
     </div>
 
     <!-- =====================================================================
+         BOTTOM-LEFT: INFINITE CANVAS HUD (LIVE ZOOM % + FIT ALL + ORIGIN RESET)
+    ====================================================================== -->
+    <div id="infinite-hud" class="hidden sm:flex fixed bottom-3 left-3 z-30 glass-panel px-2.5 py-1.5 rounded-2xl items-center gap-1.5 transition-opacity duration-200">
+        <button onclick="zoomByFactor(0.8)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 font-bold" title="Zoom Out (Down to 10%)">
+            <i class="ph ph-magnifying-glass-minus text-base"></i>
+        </button>
+        <button onclick="resetZoom()" id="hud-zoom-badge" class="px-2 py-1 rounded-lg hover:bg-blue-50 text-xs font-mono font-bold text-blue-600 min-w-[50px] text-center" title="Reset View to 100% Origin">
+            100%
+        </button>
+        <button onclick="zoomByFactor(1.25)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 font-bold" title="Zoom In (Up to 400%)">
+            <i class="ph ph-magnifying-glass-plus text-base"></i>
+        </button>
+        <div class="h-4 w-[1px] bg-slate-200"></div>
+        <button onclick="fitToContent()" class="px-2 py-1 rounded-lg hover:bg-slate-100 text-[11px] font-semibold text-slate-700" title="Zoom to Fit All Items">
+            Fit All
+        </button>
+    </div>
+
+    <!-- =====================================================================
          BOTTOM CENTER: COMPACT TOUCH-FRIENDLY TEACHING DOCK TOOLBAR
     ====================================================================== -->
-    <div id="main-toolbar" class="fixed bottom-2.5 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 glass-panel px-2 py-1.5 rounded-2xl flex items-center gap-1 max-w-[96vw] overflow-x-auto custom-scroll transition-opacity duration-200">
+    <div id="main-toolbar" class="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 glass-panel px-1.5 py-1.5 rounded-2xl flex items-center gap-1 max-w-[96vw] overflow-x-auto custom-scroll transition-opacity duration-200">
         
         <!-- Select / Drag-Marquee / Move / Resize -->
         <button onclick="selectTool('select')" id="tool-select" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Select, Drag-Box & Resize (V)">
             <i class="ph ph-cursor text-xl"></i>
+        </button>
+
+        <!-- Hand / Infinite Pan Tool -->
+        <button onclick="selectTool('pan')" id="tool-pan" class="tool-btn rounded-xl text-slate-700 hover:bg-slate-100 shrink-0" title="Hand Tool - Drag to Pan Infinite Board (Space)">
+            <i class="ph ph-hand-grabbing text-xl"></i>
         </button>
 
         <div class="h-6 w-[1px] bg-slate-200 mx-0.5 shrink-0"></div>
@@ -511,9 +541,9 @@
         </button>
 
         <!-- SINGLE GROUPED SHAPES BUTTON (Tap to open Shape Picker) -->
-        <button onclick="toggleShapesPopover(event)" id="tool-shapes-group" class="tool-btn px-2.5 rounded-xl text-slate-700 hover:bg-slate-100 shrink-0 gap-1" title="All Shapes & Arrows (R)">
+        <button onclick="toggleShapesPopover(event)" id="tool-shapes-group" class="tool-btn px-2 rounded-xl text-slate-700 hover:bg-slate-100 shrink-0 gap-0.5" title="All Shapes & Arrows (R)">
             <i id="active-shape-icon" class="ph ph-shapes text-xl"></i>
-            <i class="ph ph-caret-up text-xs opacity-75"></i>
+            <i class="ph ph-caret-up text-[10px] opacity-75"></i>
         </button>
 
         <div class="h-6 w-[1px] bg-slate-200 mx-0.5 shrink-0"></div>
@@ -538,14 +568,14 @@
          BOTTOM-RIGHT: DESKTOP MULTI-SLIDE PAGE SWITCHER
     ====================================================================== -->
     <div id="slide-manager" class="hidden md:flex fixed bottom-3 right-3 z-30 glass-panel px-2.5 py-1.5 rounded-2xl items-center gap-1.5 transition-opacity duration-200">
-        <button onclick="prevSlide()" id="btn-prev-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Previous Slide">
+        <button onclick="prevSlide()" id="btn-prev-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Previous Infinite Board">
             <i class="ph ph-caret-left text-base font-bold"></i>
         </button>
         <span id="slide-indicator" class="text-xs font-bold text-slate-700 px-1 min-w-[50px] text-center">1 / 1</span>
-        <button onclick="nextSlide()" id="btn-next-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Next Slide">
+        <button onclick="nextSlide()" id="btn-next-slide" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-700 disabled:opacity-30" title="Next Infinite Board">
             <i class="ph ph-caret-right text-base font-bold"></i>
         </button>
-        <button onclick="addNewSlide()" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold" title="Add New Blank Slide">
+        <button onclick="addNewSlide()" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold" title="Add New Infinite Board Page">
             <i class="ph ph-plus text-base"></i>
         </button>
     </div>
@@ -555,15 +585,14 @@
     ====================================================================== -->
     <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
-            <!-- Modal Header -->
             <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
                         <i class="ph ph-chalkboard-teacher"></i>
                     </div>
                     <div>
-                        <h2 class="text-sm sm:text-base font-bold text-slate-900">TeachBoard Pro — Shortcuts & Features Guide</h2>
-                        <p class="text-[11px] sm:text-xs text-slate-500">Optimized for Desktop & Android Touch / Stylus Screen-Sharing</p>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">TeachBoard Pro — Infinite Canvas Guide</h2>
+                        <p class="text-[11px] sm:text-xs text-slate-500">True Infinite Whiteboard (10%–400% Zoom) for Desktop & Android</p>
                     </div>
                 </div>
                 <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-600">
@@ -571,10 +600,7 @@
                 </button>
             </div>
 
-            <!-- Modal Body -->
             <div class="p-5 overflow-y-auto custom-scroll grid grid-cols-1 md:grid-cols-2 gap-5">
-                
-                <!-- Column 1: Keyboard Shortcuts -->
                 <div class="flex flex-col gap-4">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-blue-600 mb-2 flex items-center gap-1.5">
@@ -582,13 +608,12 @@
                         </h3>
                         <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex flex-col gap-2 text-xs">
                             <div class="flex justify-between"><span>Select / Move / Drag-Box</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">V</kbd></div>
-                            <div class="flex justify-between"><span>Pen / Freehand Draw</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">P</kbd></div>
-                            <div class="flex justify-between"><span>Highlighter Marker</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">H</kbd></div>
+                            <div class="flex justify-between"><span>Hand Tool / Pan Infinite Canvas</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Space + Drag</kbd></div>
+                            <div class="flex justify-between"><span>Pen / Highlighter</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">P / H</kbd></div>
                             <div class="flex justify-between"><span>Add / Edit Text Box</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">T</kbd></div>
                             <div class="flex justify-between"><span>Rectangle / Circle / Arrow</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">R / C / A</kbd></div>
-                            <div class="flex justify-between"><span>Laser Pointer (Fading Trail)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">L</kbd></div>
-                            <div class="flex justify-between"><span>Spotlight Focus Curtain</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">S</kbd></div>
-                            <div class="flex justify-between"><span>Object Eraser</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">E</kbd></div>
+                            <div class="flex justify-between"><span>Laser Pointer / Spotlight / Eraser</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">L / S / E</kbd></div>
+                            <div class="flex justify-between"><span>Zoom In / Out at Cursor</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Mouse Wheel</kbd></div>
                         </div>
                     </div>
 
@@ -599,45 +624,37 @@
                         <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex flex-col gap-2 text-xs">
                             <div class="flex justify-between"><span>Bold / Italic / Underline Text</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + B / I / U</kbd></div>
                             <div class="flex justify-between"><span>Duplicate Selected Item(s)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + D</kbd></div>
-                            <div class="flex justify-between"><span>Select All on Slide</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + A</kbd></div>
+                            <div class="flex justify-between"><span>Select All on Board</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + A</kbd></div>
                             <div class="flex justify-between"><span>Undo / Redo</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Ctrl + Z / Y</kbd></div>
                             <div class="flex justify-between"><span>Delete Selected Item(s)</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Del / Backspace</kbd></div>
-                            <div class="flex justify-between"><span>Pan Canvas View</span><kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded-md font-mono font-bold">Space + Drag</kbd></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Column 2: Key Features & Mobile Touch Guide -->
                 <div class="flex flex-col gap-3">
                     <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-0.5 flex items-center gap-1.5">
-                        <i class="ph ph-device-mobile text-base"></i> Android Touch & Pro Features
+                        <i class="ph ph-infinity text-base"></i> Infinite Canvas & Android Gestures
                     </h3>
 
                     <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
-                        <h4 class="text-xs font-bold text-slate-900 mb-1">1. Grouped Shapes Menu & Android Drawer</h4>
-                        <p class="text-xs text-slate-600 leading-relaxed">Tap the <b>Shapes</b> button in the bottom dock to pick Rectangles, Circles, Triangles, Stars, Arrows, or Sticky Notes. On Android phones, tap <b>Style / Board</b> at the top-left to open or hide the editing sheet anytime.</p>
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">1. Two-Finger Infinite Pan & Deep Zoom Out (10%)</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Place <b>two fingers anywhere</b> on your Android screen to pan endlessly in any direction or pinch-zoom all the way out to <b>10%</b> to see your entire diagram or mindmap. You can also select the <b>Hand Tool</b> in the dock to pan with one finger.</p>
                     </div>
 
                     <div class="p-3 rounded-2xl bg-blue-50/60 border border-blue-100">
-                        <h4 class="text-xs font-bold text-slate-900 mb-1">2. Post-Creation Color & Font Editing</h4>
-                        <p class="text-xs text-slate-600 leading-relaxed">Select any existing text, shape, or drawing using the <b>Select Tool</b>. Change its <b>Font Family</b> (including Hindi Devanagari & Handwriting), <b>Size, B/I/U, Fill Color, Border Color, and Dashed/Dotted Style</b> anytime.</p>
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">2. Grouped Shapes Menu & Post-Creation Styling</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Tap <b>Shapes</b> in the bottom dock to choose Rectangles, Circles, Triangles, Stars, Arrows, or Sticky Notes. Select any item and tap <b>Style</b> (top-left on Android) to change its Font, Size, B/I/U, Fill Color, Border Color, or Dashed/Dotted lines.</p>
                     </div>
 
                     <div class="p-3 rounded-2xl bg-pink-50/60 border border-pink-100">
-                        <h4 class="text-xs font-bold text-slate-900 mb-1">3. Drag-Box Multi-Select & Smart Snap Lines</h4>
-                        <p class="text-xs text-slate-600 leading-relaxed">Drag across empty space with the Select tool to select multiple items together. Pink dotted alignment guides snap objects cleanly to the center or edges of other items.</p>
-                    </div>
-
-                    <div class="p-3 rounded-2xl bg-amber-50/60 border border-amber-100">
-                        <h4 class="text-xs font-bold text-slate-900 mb-1">4. Two-Finger Pinch Zoom & Pan (Android)</h4>
-                        <p class="text-xs text-slate-600 leading-relaxed">Use two fingers on Android touchscreens to pinch-zoom in/out and pan across your board smoothly without accidental marks.</p>
+                        <h4 class="text-xs font-bold text-slate-900 mb-1">3. Drag-Box Multi-Select & Smart Snap Guides</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Drag a selection box over multiple items with the Select tool to move, resize, align, or duplicate them together. Pink dotted lines automatically snap objects into clean alignment.</p>
                     </div>
                 </div>
             </div>
 
-            <!-- Modal Footer -->
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onclick="closeHelpModal()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">Got It, Start Teaching</button>
+                <button onclick="closeHelpModal()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">Start Teaching</button>
             </div>
         </div>
     </div>
@@ -645,11 +662,11 @@
     <!-- Confirmation Modal for Clear Slide -->
     <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100">
-            <h3 class="font-bold text-base text-slate-900 mb-2">Clear Current Slide?</h3>
-            <p class="text-xs text-slate-600 mb-5">All unlocked items on this slide will be removed. You can press Undo anytime.</p>
+            <h3 class="font-bold text-base text-slate-900 mb-2">Clear Current Board?</h3>
+            <p class="text-xs text-slate-600 mb-5">All unlocked items on this infinite board will be removed. You can press Undo anytime.</p>
             <div class="flex justify-end gap-2">
                 <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-                <button onclick="confirmClearBoard()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Clear Slide</button>
+                <button onclick="confirmClearBoard()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Clear Board</button>
             </div>
         </div>
     </div>
@@ -661,18 +678,19 @@
 
     <script>
         /**
-         * TeachBoard Pro - Desktop & Android Touch Engine
-         * - Adaptive Mobile Bottom-Sheet Inspector & Desktop Left Sidebar
-         * - Grouped Shapes Toolbar Button + Floating Shape Picker Popover
-         * - Two-finger Pinch-Zoom & Pan on Android + Mouse/Spacebar Pan on Desktop
-         * - Double-tap & Double-click seamless inline text editing (zero double-text glitch)
-         * - Canva-style smart dotted snap guides + Marquee drag selection
+         * TeachBoard Pro - True Infinite Canvas Engine
+         * - Infinite world coordinates with 10% (0.1x) deep zoom-out to 400% (4.0x) zoom-in
+         * - Simultaneous 2-finger pinch-zoom + 2-finger pan anchored at pinch midpoint
+         * - Dedicated Hand/Pan tool + Spacebar/Middle-click drag + Mouse wheel zoom at cursor
+         * - Conflict-free Android bottom sheet drawer (z-50) separated from top Undo/Redo bar
          */
 
         const canvas = document.getElementById('board-canvas');
         const ctx = canvas.getContext('2d');
         const textEditor = document.getElementById('live-text-editor');
 
+        const MIN_ZOOM = 0.10; // 10% deep zoom-out
+        const MAX_ZOOM = 4.00; // 400% zoom-in
         const SHAPE_TOOLS = ['rect', 'round-rect', 'circle', 'triangle', 'diamond', 'star', 'line', 'arrow', 'double-arrow'];
 
         const state = {
@@ -686,7 +704,7 @@
             boardTheme: 'white',
             zenMode: false,
 
-            // Viewport Zoom & Pan
+            // Infinite Viewport Transform
             zoom: 1,
             panX: 0,
             panY: 0,
@@ -694,15 +712,16 @@
             isPanning: false,
             panStart: { x: 0, y: 0 },
 
-            // Multi-touch tracking for Android Pinch Zoom & Pan
+            // Multi-touch tracking for Android 2-Finger Pinch-Zoom & Pan
             activePointers: new Map(),
+            isPinching: false,
             pinchStartDist: 0,
             pinchStartZoom: 1,
-            pinchCenterWorld: { x: 0, y: 0 },
+            pinchAnchorWorld: { x: 0, y: 0 },
             lastTapTime: 0,
             lastTapPos: { x: 0, y: 0 },
 
-            // Multi-slide storage
+            // Multi-slide storage (each slide is an independent infinite board)
             slides: [{ objects: [], history: [[]], historyIndex: 0 }],
             currentSlideIndex: 0,
 
@@ -759,10 +778,19 @@
             };
         }
 
+        function updateZoomUI() {
+            const pct = `${Math.round(state.zoom * 100)}%`;
+            const z1 = document.getElementById('zoom-val');
+            const z2 = document.getElementById('hud-zoom-badge');
+            if (z1) z1.textContent = pct;
+            if (z2) z2.textContent = pct;
+        }
+
         // ==========================================
         // MOBILE DRAWER & SHAPES POPOVER CONTROLS
         // ==========================================
         function toggleMobileInspector() {
+            closeShapesPopover();
             const panel = document.getElementById('smart-inspector');
             const isOpen = panel.classList.contains('mobile-open');
             panel.classList.toggle('mobile-open', !isOpen);
@@ -770,6 +798,7 @@
         }
 
         function openMobileInspector() {
+            closeShapesPopover();
             const panel = document.getElementById('smart-inspector');
             panel.classList.remove('mobile-closed');
             panel.classList.add('mobile-open');
@@ -783,13 +812,9 @@
 
         function toggleShapesPopover(e) {
             if (e) e.stopPropagation();
+            closeMobileInspector();
             const pop = document.getElementById('shapes-popover');
-            const isHidden = pop.classList.contains('hidden');
-            if (isHidden) {
-                pop.classList.remove('hidden');
-            } else {
-                pop.classList.add('hidden');
-            }
+            pop.classList.toggle('hidden');
         }
 
         function closeShapesPopover() {
@@ -804,11 +829,12 @@
         }
 
         // ==========================================
-        // HELP MODAL & UI CONTROLS
+        // HELP MODAL, ZEN MODE & INFINITE ZOOM CONTROLS
         // ==========================================
         function openHelpModal() {
             commitTextEditor();
             closeShapesPopover();
+            closeMobileInspector();
             document.getElementById('help-modal').classList.remove('hidden');
         }
 
@@ -819,9 +845,11 @@
         function toggleZenMode() {
             state.zenMode = !state.zenMode;
             closeShapesPopover();
-            const ids = ['top-left-header', 'smart-inspector', 'top-right-actions', 'main-toolbar', 'slide-manager'];
+            closeMobileInspector();
+            const ids = ['top-header-bar', 'smart-inspector', 'main-toolbar', 'slide-manager', 'infinite-hud'];
             ids.forEach(id => {
                 const el = document.getElementById(id);
+                if (!el) return;
                 el.classList.toggle('opacity-0', state.zenMode);
                 el.classList.toggle('pointer-events-none', state.zenMode);
             });
@@ -851,17 +879,19 @@
             render();
         }
 
-        function changeZoom(delta) {
+        function zoomAtPoint(newZoom, screenX, screenY) {
             commitTextEditor();
-            const oldZoom = state.zoom;
-            const newZoom = Math.max(0.4, Math.min(2.5, +(oldZoom + delta).toFixed(2)));
-            const cx = window.innerWidth / 2;
-            const cy = window.innerHeight / 2;
-            state.panX = cx - (cx - state.panX) * (newZoom / oldZoom);
-            state.panY = cy - (cy - state.panY) * (newZoom / oldZoom);
-            state.zoom = newZoom;
-            document.getElementById('zoom-val').textContent = `${Math.round(state.zoom * 100)}%`;
+            const clampedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newZoom));
+            const worldBefore = toWorld(screenX, screenY);
+            state.zoom = clampedZoom;
+            state.panX = screenX - worldBefore.x * clampedZoom;
+            state.panY = screenY - worldBefore.y * clampedZoom;
+            updateZoomUI();
             render();
+        }
+
+        function zoomByFactor(factor) {
+            zoomAtPoint(state.zoom * factor, window.innerWidth / 2, window.innerHeight / 2);
         }
 
         function resetZoom() {
@@ -869,9 +899,46 @@
             state.zoom = 1;
             state.panX = 0;
             state.panY = 0;
-            document.getElementById('zoom-val').textContent = '100%';
+            updateZoomUI();
             render();
+            showToast('View Reset (100%)');
         }
+
+        function fitToContent() {
+            commitTextEditor();
+            const objs = currentSlide().objects;
+            if (!objs.length) {
+                resetZoom();
+                return;
+            }
+            const gb = getGroupBounds(objs);
+            const pad = 70;
+            const availW = Math.max(200, window.innerWidth - pad * 2);
+            const availH = Math.max(200, window.innerHeight - pad * 2);
+            const scaleX = availW / Math.max(50, gb.w);
+            const scaleY = availH / Math.max(50, gb.h);
+            const nextZoom = Math.max(MIN_ZOOM, Math.min(1.5, Math.min(scaleX, scaleY)));
+
+            state.zoom = nextZoom;
+            state.panX = (window.innerWidth / 2) - (gb.x + gb.w / 2) * nextZoom;
+            state.panY = (window.innerHeight / 2) - (gb.y + gb.h / 2) * nextZoom;
+            updateZoomUI();
+            render();
+            showToast(`Fitted All Content (${Math.round(nextZoom * 100)}%)`);
+        }
+
+        // Desktop Mouse Wheel / Trackpad Zoom & Pan
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.ctrlKey || e.metaKey || !e.shiftKey) {
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                zoomAtPoint(state.zoom * factor, e.clientX, e.clientY);
+            } else {
+                state.panX -= e.deltaX;
+                state.panY -= e.deltaY;
+                render();
+            }
+        }, { passive: false });
 
         // ==========================================
         // TOOL SELECTION & SMART INSPECTOR SYNC
@@ -896,6 +963,7 @@
             }
 
             if (tool === 'select') canvas.style.cursor = 'default';
+            else if (tool === 'pan') canvas.style.cursor = 'grab';
             else if (tool === 'text') canvas.style.cursor = 'text';
             else if (tool === 'eraser') canvas.style.cursor = 'cell';
             else canvas.style.cursor = 'crosshair';
@@ -925,7 +993,7 @@
                 boardMode.classList.add('flex');
                 objMode.classList.add('hidden');
                 objMode.classList.remove('flex');
-                if (mobLabel) mobLabel.textContent = 'Style / Board';
+                if (mobLabel) mobLabel.textContent = 'Style';
                 return;
             }
 
@@ -1053,7 +1121,7 @@
         function changeSelectedFontSize(delta) {
             getSelectedObjects().forEach(o => {
                 if (o.type === 'text' || o.type === 'sticky') {
-                    o.fontSize = Math.max(12, Math.min(160, (o.fontSize || 28) + delta));
+                    o.fontSize = Math.max(12, Math.min(180, (o.fontSize || 28) + delta));
                     if (o.type === 'text') recalculateTextBounds(o);
                 }
             });
@@ -1076,7 +1144,7 @@
         }
 
         // ==========================================
-        // CANVA-STYLE TOOLBAR ALIGNMENT & ARRANGEMENT
+        // CANVA-STYLE ALIGNMENT & ARRANGEMENT
         // ==========================================
         function alignSelected(direction) {
             const sel = getSelectedObjects().filter(o => !o.locked);
@@ -1086,7 +1154,7 @@
             if (sel.length === 1) {
                 const topLeft = toWorld(0, 0);
                 const botRight = toWorld(window.innerWidth, window.innerHeight);
-                refBounds = { x: topLeft.x + 30, y: topLeft.y + 40, w: (botRight.x - topLeft.x) - 60, h: (botRight.y - topLeft.y) - 80 };
+                refBounds = { x: topLeft.x + 30 / state.zoom, y: topLeft.y + 40 / state.zoom, w: (botRight.x - topLeft.x) - 60 / state.zoom, h: (botRight.y - topLeft.y) - 80 / state.zoom };
             } else {
                 refBounds = getGroupBounds(sel);
             }
@@ -1135,7 +1203,7 @@
                 const copy = JSON.parse(JSON.stringify(o));
                 copy.id = Date.now() + Math.random();
                 copy.locked = false;
-                moveObjectBy(copy, 24, 24);
+                moveObjectBy(copy, 24 / state.zoom, 24 / state.zoom);
                 currentSlide().objects.push(copy);
                 newIds.push(copy.id);
             });
@@ -1206,7 +1274,7 @@
             textEditor.value = existingObj ? existingObj.text : '';
             textEditor.style.left = `${Math.max(12, Math.min(window.innerWidth - 130, screenPos.x))}px`;
             textEditor.style.top = `${Math.max(56, Math.min(window.innerHeight - 120, screenPos.y))}px`;
-            textEditor.style.fontSize = `${fontSize * state.zoom}px`;
+            textEditor.style.fontSize = `${Math.max(14, fontSize * state.zoom)}px`;
             textEditor.style.fontFamily = `'${fontFamily}', sans-serif`;
             textEditor.style.color = color;
             textEditor.style.fontWeight = bold ? 'bold' : 'normal';
@@ -1223,7 +1291,7 @@
             textEditor.style.width = 'auto';
             textEditor.style.height = 'auto';
             textEditor.style.width = `${Math.max(105, Math.min(window.innerWidth - 32, textEditor.scrollWidth + 18))}px`;
-            textEditor.style.height = `${Math.max(38, textEditor.scrollHeight + 6)}px`;
+            textEditor.style.height = `${Math.max(36, textEditor.scrollHeight + 6)}px`;
         }
 
         textEditor.addEventListener('input', autoResizeTextarea);
@@ -1334,7 +1402,7 @@
 
         function hitTestObject(obj, px, py) {
             const b = getObjectBounds(obj);
-            const m = 12; // Slightly larger hit target for Android fingers
+            const m = 14 / state.zoom;
             return px >= b.x - m && px <= b.x + b.w + m && py >= b.y - m && py <= b.y + b.h + m;
         }
 
@@ -1343,7 +1411,7 @@
         }
 
         function getResizeHandleAt(bounds, px, py) {
-            const r = 16 / state.zoom; // Touch-friendly corner hit radius
+            const r = 18 / state.zoom;
             const corners = {
                 'resize-tl': { x: bounds.x, y: bounds.y },
                 'resize-tr': { x: bounds.x + bounds.w, y: bounds.y },
@@ -1430,10 +1498,10 @@
         }
 
         // ==========================================
-        // MULTI-TOUCH (ANDROID PINCH ZOOM) & POINTER EVENTS
+        // TRUE 2-FINGER INFINITE PAN & PINCH-ZOOM + POINTER EVENTS
         // ==========================================
         canvas.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            if (e.button !== 0 && e.button !== 1 && e.pointerType === 'mouse') return;
 
             closeShapesPopover();
 
@@ -1444,21 +1512,26 @@
 
             state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-            // Two-finger Pinch-Zoom & Pan on Android Touchscreens
+            // 2-FINGER GESTURE: Simultaneous Pinch-Zoom & Infinite Pan anywhere
             if (state.activePointers.size === 2) {
+                state.isPinching = true;
                 state.isDrawing = false;
                 state.activeObject = null;
+                state.dragMode = null;
+                state.marqueeBox = null;
+
                 const pts = Array.from(state.activePointers.values());
-                state.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                state.pinchStartDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
                 state.pinchStartZoom = state.zoom;
                 const midX = (pts[0].x + pts[1].x) / 2;
                 const midY = (pts[0].y + pts[1].y) / 2;
-                state.pinchCenterWorld = toWorld(midX, midY);
+                state.pinchAnchorWorld = toWorld(midX, midY);
+                render();
                 return;
             }
 
-            // Desktop Spacebar + Drag Panning
-            if (state.isSpacePressed) {
+            // Middle mouse button, Spacebar + Drag, or Hand/Pan tool
+            if (e.button === 1 || state.isSpacePressed || state.currentTool === 'pan') {
                 state.isPanning = true;
                 state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
                 canvas.style.cursor = 'grabbing';
@@ -1467,7 +1540,7 @@
 
             // Touch Double-Tap detection for editing text on Android
             const now = performance.now();
-            if (e.pointerType === 'touch' && now - state.lastTapTime < 320 && Math.hypot(e.clientX - state.lastTapPos.x, e.clientY - state.lastTapPos.y) < 30) {
+            if (e.pointerType === 'touch' && now - state.lastTapTime < 320 && Math.hypot(e.clientX - state.lastTapPos.x, e.clientY - state.lastTapPos.y) < 32) {
                 const pos = toWorld(e.clientX, e.clientY);
                 const hitText = [...currentSlide().objects].reverse().find(o => (o.type === 'text' || o.type === 'sticky') && hitTestObject(o, pos.x, pos.y));
                 if (hitText) {
@@ -1505,7 +1578,7 @@
                     const editY = existingText.type === 'sticky' ? Math.min(existingText.y1, existingText.y2) + 12 : existingText.y;
                     openTextEditor(editX, editY, existingText);
                 } else {
-                    openTextEditor(pos.x, pos.y - 14);
+                    openTextEditor(pos.x, pos.y - 14 / state.zoom);
                 }
                 return;
             }
@@ -1564,7 +1637,7 @@
                 return;
             }
 
-            // Drawing or Shape creation
+            // Drawing or Shape creation in infinite world space
             state.isDrawing = true;
             if (state.currentTool === 'pen' || state.currentTool === 'highlighter') {
                 state.activeObject = {
@@ -1596,20 +1669,19 @@
                 state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             }
 
-            // Two-finger Pinch-Zoom & Pan update
-            if (state.activePointers.size === 2) {
+            // Simultaneous 2-Finger Pinch-Zoom & Pan anywhere in Infinite Space
+            if (state.activePointers.size === 2 && state.isPinching) {
                 const pts = Array.from(state.activePointers.values());
-                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
                 const midX = (pts[0].x + pts[1].x) / 2;
                 const midY = (pts[0].y + pts[1].y) / 2;
-                if (state.pinchStartDist > 10) {
-                    const nextZoom = Math.max(0.4, Math.min(2.5, state.pinchStartZoom * (dist / state.pinchStartDist)));
-                    state.zoom = nextZoom;
-                    state.panX = midX - state.pinchCenterWorld.x * nextZoom;
-                    state.panY = midY - state.pinchCenterWorld.y * nextZoom;
-                    document.getElementById('zoom-val').textContent = `${Math.round(state.zoom * 100)}%`;
-                    render();
-                }
+
+                const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.pinchStartZoom * (dist / state.pinchStartDist)));
+                state.zoom = nextZoom;
+                state.panX = midX - state.pinchAnchorWorld.x * nextZoom;
+                state.panY = midY - state.pinchAnchorWorld.y * nextZoom;
+                updateZoomUI();
+                render();
                 return;
             }
 
@@ -1710,9 +1782,13 @@
         function handlePointerEnd(e) {
             state.activePointers.delete(e.pointerId);
 
+            if (state.activePointers.size < 2) {
+                state.isPinching = false;
+            }
+
             if (state.isPanning) {
                 state.isPanning = false;
-                canvas.style.cursor = state.isSpacePressed ? 'grab' : 'default';
+                canvas.style.cursor = (state.isSpacePressed || state.currentTool === 'pan') ? 'grab' : 'default';
                 return;
             }
 
@@ -1744,7 +1820,7 @@
                 let valid = true;
                 if (obj.points && obj.points.length < 2) {
                     obj.points.push({ x: obj.points[0].x + 0.5, y: obj.points[0].y + 0.5 });
-                } else if (!obj.points && Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) < 4) {
+                } else if (!obj.points && Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) < 4 / state.zoom) {
                     valid = false;
                 }
                 if (valid) {
@@ -1783,35 +1859,36 @@
 
         function applyGroupResize(pos) {
             const initB = state.initialGroupBounds;
+            const minDim = 20 / state.zoom;
             let newX = initB.x, newY = initB.y, newW = initB.w, newH = initB.h;
 
             if (state.dragMode === 'resize-br') {
-                newW = Math.max(20, pos.x - initB.x);
-                newH = Math.max(20, pos.y - initB.y);
+                newW = Math.max(minDim, pos.x - initB.x);
+                newH = Math.max(minDim, pos.y - initB.y);
             } else if (state.dragMode === 'resize-tr') {
-                newW = Math.max(20, pos.x - initB.x);
-                newH = Math.max(20, (initB.y + initB.h) - pos.y);
+                newW = Math.max(minDim, pos.x - initB.x);
+                newH = Math.max(minDim, (initB.y + initB.h) - pos.y);
                 newY = (initB.y + initB.h) - newH;
             } else if (state.dragMode === 'resize-bl') {
-                newW = Math.max(20, (initB.x + initB.w) - pos.x);
+                newW = Math.max(minDim, (initB.x + initB.w) - pos.x);
                 newX = (initB.x + initB.w) - newW;
-                newH = Math.max(20, pos.y - initB.y);
+                newH = Math.max(minDim, pos.y - initB.y);
             } else if (state.dragMode === 'resize-tl') {
-                newW = Math.max(20, (initB.x + initB.w) - pos.x);
+                newW = Math.max(minDim, (initB.x + initB.w) - pos.x);
                 newX = (initB.x + initB.w) - newW;
-                newH = Math.max(20, (initB.y + initB.h) - pos.y);
+                newH = Math.max(minDim, (initB.y + initB.h) - pos.y);
                 newY = (initB.y + initB.h) - newH;
             }
 
-            const scaleX = newW / Math.max(16, initB.w);
-            const scaleY = newH / Math.max(16, initB.h);
+            const scaleX = newW / Math.max(10 / state.zoom, initB.w);
+            const scaleY = newH / Math.max(10 / state.zoom, initB.h);
 
             state.initialSnapshots.forEach(snap => {
                 const live = currentSlide().objects.find(o => o.id === snap.id);
                 if (!live) return;
 
                 if (live.type === 'text') {
-                    live.fontSize = Math.max(12, Math.min(180, snap.fontSize * scaleY));
+                    live.fontSize = Math.max(12, Math.min(240, snap.fontSize * scaleY));
                     live.x = newX + (snap.x - initB.x) * scaleX;
                     live.y = newY + (snap.y - initB.y) * scaleY;
                     recalculateTextBounds(live);
@@ -1830,7 +1907,7 @@
         }
 
         // ==========================================
-        // RENDERING ENGINE
+        // INFINITE BACKGROUND & OBJECT RENDERING ENGINE
         // ==========================================
         function drawBackground() {
             const w = window.innerWidth;
@@ -1846,11 +1923,13 @@
             const endW = toWorld(w, h);
 
             if (state.boardTheme === 'ruled') {
+                // Adaptive spacing when deeply zoomed out so lines remain clean
+                const baseStep = 38;
+                const step = state.zoom < 0.35 ? baseStep * 4 : (state.zoom < 0.65 ? baseStep * 2 : baseStep);
                 ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 1;
-                const spacing = 38;
-                const firstY = Math.floor(startW.y / spacing) * spacing;
-                for (let y = firstY; y < endW.y; y += spacing) {
+                ctx.lineWidth = 1 / state.zoom;
+                const firstY = Math.floor(startW.y / step) * step;
+                for (let y = firstY; y < endW.y; y += step) {
                     ctx.beginPath();
                     ctx.moveTo(startW.x, y);
                     ctx.lineTo(endW.x, y);
@@ -1862,9 +1941,10 @@
                 ctx.lineTo(64, endW.y);
                 ctx.stroke();
             } else if (state.boardTheme === 'grid') {
+                const baseStep = 32;
+                const step = state.zoom < 0.3 ? baseStep * 4 : (state.zoom < 0.6 ? baseStep * 2 : baseStep);
                 ctx.strokeStyle = '#e2e8f0';
-                ctx.lineWidth = 1;
-                const step = 32;
+                ctx.lineWidth = 1 / state.zoom;
                 const firstX = Math.floor(startW.x / step) * step;
                 const firstY = Math.floor(startW.y / step) * step;
                 for (let x = firstX; x < endW.x; x += step) {
@@ -2223,10 +2303,11 @@
             state.slides.push({ objects: [], history: [[]], historyIndex: 0 });
             state.currentSlideIndex = state.slides.length - 1;
             state.selectedIds = [];
+            resetZoom();
             syncInspectorPanel();
             updateSlideUI();
             render();
-            showToast(`Slide ${state.slides.length} Created`);
+            showToast(`Board ${state.slides.length} Created`);
         }
 
         function prevSlide() {
@@ -2266,7 +2347,7 @@
             syncInspectorPanel();
             saveHistory();
             render();
-            showToast('Slide Cleared');
+            showToast('Board Cleared');
         }
 
         function exportBoardPNG() {
@@ -2275,21 +2356,21 @@
             state.selectedIds = [];
             render();
             const a = document.createElement('a');
-            a.download = `TeachBoard-Slide-${state.currentSlideIndex + 1}.png`;
+            a.download = `TeachBoard-Page-${state.currentSlideIndex + 1}.png`;
             a.href = canvas.toDataURL('image/png');
             a.click();
             state.selectedIds = prev;
             render();
-            showToast('Slide Downloaded as PNG');
+            showToast('Downloaded as PNG');
         }
 
         function saveProjectJSON() {
             commitTextEditor();
-            const payload = JSON.stringify({ version: 1, boardTheme: state.boardTheme, slides: state.slides });
+            const payload = JSON.stringify({ version: 2, boardTheme: state.boardTheme, slides: state.slides });
             const blob = new Blob([payload], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `TeachBoard-Lecture-${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = `TeachBoard-Infinite-${new Date().toISOString().slice(0, 10)}.json`;
             a.click();
             showToast('Project File Saved');
         }
@@ -2308,8 +2389,8 @@
                         if (data.boardTheme) setBoardTheme(data.boardTheme);
                         syncInspectorPanel();
                         updateSlideUI();
-                        render();
-                        showToast('Project Loaded Successfully');
+                        fitToContent();
+                        showToast('Project Loaded');
                     }
                 } catch (err) {
                     showToast('Invalid Project File');
@@ -2335,6 +2416,7 @@
                 closeHelpModal();
                 closeConfirmModal();
                 closeShapesPopover();
+                closeMobileInspector();
                 deselectAll();
                 return;
             }
@@ -2364,7 +2446,7 @@
 
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && state.selectedIds.length > 0) {
                 e.preventDefault();
-                const step = e.shiftKey ? 10 : 2;
+                const step = (e.shiftKey ? 10 : 2) / state.zoom;
                 const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
                 const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
                 getSelectedObjects().filter(o => !o.locked).forEach(o => moveObjectBy(o, dx, dy));
@@ -2391,13 +2473,14 @@
             if (e.code === 'Space') {
                 state.isSpacePressed = false;
                 state.isPanning = false;
-                canvas.style.cursor = state.currentTool === 'select' ? 'default' : 'crosshair';
+                canvas.style.cursor = state.currentTool === 'pan' ? 'grab' : (state.currentTool === 'select' ? 'default' : 'crosshair');
             }
         });
 
         window.onload = function () {
             resizeCanvas();
             updateSlideUI();
+            updateZoomUI();
             syncInspectorPanel();
             animationLoop();
         };
